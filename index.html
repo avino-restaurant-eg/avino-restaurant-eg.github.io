@@ -26,10 +26,17 @@ form.box{max-width:620px;margin:auto;display:grid;grid-template-columns:1fr 1fr;
 input,select,textarea{width:100%;padding:13px 14px;border-radius:10px;border:1px solid #d8ccb0;font-size:15px;background:#fff}
 .dark input,.dark select,.dark textarea{border:0}
 footer{background:#10231a;color:#cfc7b3;padding:50px 6vw;display:grid;grid-template-columns:repeat(3,1fr);gap:30px;font-family:system-ui;font-size:14px;line-height:1.9}footer h4{color:var(--gold);letter-spacing:2px;font-weight:400;margin-bottom:6px}
-.drawer{position:fixed;top:0;right:-420px;width:400px;max-width:100%;height:100%;background:#fff;z-index:50;transition:.3s;padding:24px;overflow:auto;box-shadow:-10px 0 40px rgba(0,0,0,.2);font-family:system-ui}.drawer.open{right:0}
+.drawer{position:fixed;top:0;right:-420px;width:400px;max-width:100%;height:100%;background:#fff;z-index:50;transition:.3s;padding:24px;overflow:auto;font-family:system-ui;visibility:hidden}.drawer.open{right:0;visibility:visible;box-shadow:-10px 0 40px rgba(0,0,0,.2)}
 .ci{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #eee;font-size:14px}.ci button{border:1px solid #ccc;background:#fff;border-radius:6px;width:26px;cursor:pointer}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:14px 26px;border-radius:30px;z-index:99;display:none;font-family:system-ui}
-@media(max-width:800px){.about,footer{grid-template-columns:1fr}nav a{display:none}}
+@media(max-width:800px){.about,footer{grid-template-columns:1fr}}
+@media(max-width:700px){nav{padding:10px 4vw}.logo{font-size:20px;letter-spacing:4px}nav a{margin:0 6px;font-size:11px;letter-spacing:.5px}nav a[href="#about"],nav a[href="#contact"]{display:none}.btn{padding:9px 16px;font-size:13px}.cartbtn span{padding:1px 6px;font-size:11px}
+.hero{min-height:420px;padding:0 5vw}.hero small{letter-spacing:3px;font-size:11px}.hero h1{font-size:48px;letter-spacing:8px;margin:10px 0}.hero p{font-size:15px;margin-bottom:22px}
+section{padding:44px 5vw}h2{font-size:28px}.sub{margin-bottom:26px;font-size:14px}.about{gap:24px}.about .pic{height:200px;font-size:80px;border-radius:120px 120px 12px 12px}.about p{font-size:14px}.stats{gap:18px}.stats div b{font-size:22px}.stats div{font-size:12px}
+.tabs{gap:6px;margin-bottom:22px}.tabs button{padding:7px 14px;font-size:13px}.grid{grid-template-columns:1fr 1fr;gap:12px}.card .im{height:70px;font-size:34px}.card .bd{padding:12px}.card h3{font-size:15px}.card p{font-size:12px;min-height:0;margin:4px 0 10px}.price{font-size:13px}.card .btn{padding:6px 12px;font-size:12px}
+form.box{grid-template-columns:1fr}form.box .f{grid-column:auto}input,select,textarea{font-size:16px;padding:11px}
+footer{padding:32px 5vw;gap:16px;font-size:13px}.drawer{width:100%;right:-100%}.toast{width:88%;text-align:center;font-size:13px}}
+@media(max-width:380px){.grid{grid-template-columns:1fr}}
 </style></head><body>
 <nav><div class="logo">AVIN<b>O</b></div><div><a href="#about">Story</a><a href="#menu">Menu</a><a href="#reserve">Reserve</a><a href="#contact">Contact</a><button class="btn cartbtn" onclick="cart(1)">Order <span id="cc">0</span></button></div></nav>
 <header class="hero"><small>Alexandria · Since 2026</small><h1>AVINO</h1><p id="tag">Modern Mediterranean kitchen. Fire, olive oil and the best of the sea, served late.</p><div><a href="#reserve"><button class="btn gold">Reserve a table</button></a><a href="#menu"><button class="btn" style="background:transparent;border:1px solid #fff">Order online</button></a></div></header>

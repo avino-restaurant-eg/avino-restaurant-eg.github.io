@@ -18,7 +18,7 @@ section{padding:80px 6vw}h2{font-size:40px;color:var(--g);text-align:center;font
 .stats{display:flex;gap:30px;margin-top:20px}.stats div b{display:block;font-size:30px;color:var(--gold)}
 .tabs{display:flex;justify-content:center;gap:10px;margin-bottom:36px;flex-wrap:wrap}.tabs button{background:#fff;border:1px solid #e0d5bd;padding:10px 22px;border-radius:30px;cursor:pointer;font-size:14px}.tabs button.on{background:var(--g);color:#fff;border-color:var(--g)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:22px;max-width:1200px;margin:auto}
-.card{background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 4px 18px rgba(0,0,0,.06)}.card .im{height:130px;display:flex;align-items:center;justify-content:center;font-size:64px;color:rgba(255,255,255,.85);font-family:Georgia,serif}
+.card{background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 4px 18px rgba(0,0,0,.06)}.card .im{position:relative;overflow:hidden;height:150px;display:flex;align-items:center;justify-content:center;font-size:64px;color:rgba(255,255,255,.85);font-family:Georgia,serif}.card .im img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .card .bd{padding:18px}.card h3{font-weight:400;font-size:20px;color:var(--g)}.card p{color:#777;font-size:14px;margin:6px 0 14px;line-height:1.5;min-height:42px;font-family:system-ui}
 .card .row{display:flex;justify-content:space-between;align-items:center}.price{font-weight:700;color:#8a6a2a;font-family:system-ui}
 .dark{background:var(--g);color:#fff}.dark h2{color:#fff}.dark .sub{color:var(--gold)}
@@ -33,10 +33,10 @@ footer{background:#10231a;color:#cfc7b3;padding:50px 6vw;display:grid;grid-templ
 @media(max-width:700px){nav{padding:10px 4vw}.logo{font-size:20px;letter-spacing:4px}nav a{margin:0 6px;font-size:11px;letter-spacing:.5px}nav a[href="#about"],nav a[href="#contact"]{display:none}.btn{padding:9px 16px;font-size:13px}.cartbtn span{padding:1px 6px;font-size:11px}
 .hero{min-height:420px;padding:0 5vw}.hero small{letter-spacing:3px;font-size:11px}.hero h1{font-size:48px;letter-spacing:8px;margin:10px 0}.hero p{font-size:15px;margin-bottom:22px}
 section{padding:44px 5vw}h2{font-size:28px}.sub{margin-bottom:26px;font-size:14px}.about{gap:24px}.about .pic{height:200px;font-size:80px;border-radius:120px 120px 12px 12px}.about p{font-size:14px}.stats{gap:18px}.stats div b{font-size:22px}.stats div{font-size:12px}
-.tabs{gap:6px;margin-bottom:22px}.tabs button{padding:7px 14px;font-size:13px}.grid{grid-template-columns:1fr 1fr;gap:12px}.card .im{height:70px;font-size:34px}.card .bd{padding:12px}.card h3{font-size:15px}.card p{font-size:12px;min-height:0;margin:4px 0 10px}.price{font-size:13px}.card .btn{padding:6px 12px;font-size:12px}
+.tabs{gap:6px;margin-bottom:22px}.tabs button{padding:7px 14px;font-size:13px}.grid{grid-template-columns:1fr 1fr;gap:12px}.card .im{height:92px;font-size:30px}.card .bd{padding:9px}.card h3{font-size:14px;line-height:1.25}.card p{font-size:12px;min-height:0;margin:4px 0 10px}.price{font-size:13px}.card .btn{padding:6px 12px;font-size:12px}
 form.box{grid-template-columns:1fr}form.box .f{grid-column:auto}input,select,textarea{font-size:16px;padding:11px}
 footer{padding:32px 5vw;gap:16px;font-size:13px}.drawer{width:100%;right:-100%}.toast{width:88%;text-align:center;font-size:13px}}
-@media(max-width:380px){.grid{grid-template-columns:1fr}}
+
 </style></head><body>
 <nav><div class="logo">AVIN<b>O</b></div><div><a href="#about">Story</a><a href="#menu">Menu</a><a href="#reserve">Reserve</a><a href="#contact">Contact</a><button class="btn cartbtn" onclick="cart(1)">Order <span id="cc">0</span></button></div></nav>
 <header class="hero"><small>Alexandria · Since 2026</small><h1>AVINO</h1><p id="tag">Modern Mediterranean kitchen. Fire, olive oil and the best of the sea, served late.</p><div><a href="#reserve"><button class="btn gold">Reserve a table</button></a><a href="#menu"><button class="btn" style="background:transparent;border:1px solid #fff">Order online</button></a></div></header>
@@ -55,7 +55,7 @@ const S=db.settings;document.getElementById('tag').textContent=S.tagline+'. Fire
 f1.innerHTML=S.tagline;f2.innerHTML=S.address+'<br>'+S.phone+'<br>'+S.email;f3.innerHTML=S.hours;
 rd.min=new Date().toISOString().slice(0,10);
 function tabs(){const cs=['All',...new Set(db.menu.map(m=>m.cat))];document.getElementById('tabs').innerHTML=cs.map(c=>`<button class="${c==cat?'on':''}" onclick="cat='${c}';tabs();grid_()">${c}</button>`).join('')}
-function grid_(){document.getElementById('grid').innerHTML=db.menu.filter(m=>m.on&&(cat=='All'||m.cat==cat)).map(m=>`<div class="card"><div class="im" style="background:linear-gradient(135deg,${COL[m.cat]||'#e3d3ad'},#1f3a2e)"><span>${m.name[0]}</span></div><div class="bd"><h3>${m.name}</h3><p>${m.desc}</p><div class="row"><span class="price">${egp(m.price)}</span><button class="btn" onclick="add(${m.id})">Add</button></div></div></div>`).join('')}
+function grid_(){document.getElementById('grid').innerHTML=db.menu.filter(m=>m.on&&(cat=='All'||m.cat==cat)).map(m=>`<div class="card"><div class="im" style="background:linear-gradient(135deg,${COL[m.cat]||'#e3d3ad'},#1f3a2e)"><span>${m.name[0]}</span>${imgOf(m)?`<img src="${imgOf(m)}" alt="${m.name}" loading="lazy" decoding="async" onerror="this.remove()">`:''}</div><div class="bd"><h3>${m.name}</h3><p>${m.desc}</p><div class="row"><span class="price">${egp(m.price)}</span><button class="btn" onclick="add(${m.id})">Add</button></div></div></div>`).join('')}
 function toast(t){ts.textContent=t;ts.style.display='block';setTimeout(()=>ts.style.display='none',2600)}
 function add(id){C[id]=(C[id]||0)+1;draw();toast('Added to your order')}
 function cart(o){dr.classList.toggle('open',!!o)}

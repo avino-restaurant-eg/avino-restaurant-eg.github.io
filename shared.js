@@ -1,3 +1,4 @@
+const PX=id=>'https://images.pexels.com/photos/'+id+'/pexels-photo-'+id+'.jpeg?auto=compress&cs=tinysrgb&fit=crop&w=400&h=300';const IMG={1:PX(38100996),2:PX(27565825),3:PX(5419029),4:PX(6542792),5:PX(25440737),6:PX(36946682),7:PX(3219547),8:PX(36183209),9:PX(29066516),10:PX(27548800),11:PX(32791469),12:PX(37680620)};const imgOf=m=>m.img||IMG[m.id]||'';
 const KEY='avino_db_v1';
 const seed=()=>{const d=(n,h)=>{const t=new Date();t.setDate(t.getDate()-n);t.setHours(h,15,0,0);return t.toISOString()};
 const menu=[

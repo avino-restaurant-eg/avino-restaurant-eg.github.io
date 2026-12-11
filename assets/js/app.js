@@ -422,6 +422,11 @@ document.addEventListener('click', e => {
   else if (a === 'adminTab') { adminTab = t.dataset.tab; renderAdmin(); }
   else if (a === 'admStatus') { adminStatus(id, t.dataset.s); }
   else if (a === 'admItem') { adminEditItem(id); }
+  else if (a === 'admDel') {
+    if (!isOwner()) return toast('المالك بس اللي يقدر يحذف');
+    S.orders = S.orders.filter(x => x.id !== id); save(); renderAdmin();
+    cloudDeleteOrder(id).then(ok => toast(ok ? 'تم حذف الطلب' : 'اتحذف من الشاشة بس — مش من السيرفر'));
+  }
   else if (a === 'admDriver') {
     const el = document.getElementById('drv-' + id), o = S.orders.find(x => x.id === id);
     if (!el || !o) return;

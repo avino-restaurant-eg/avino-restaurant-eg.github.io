@@ -63,6 +63,10 @@ async function cloudPatchOrder(id, patch) {
   try { await sb('orders?id=eq.' + encodeURIComponent(id), { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(patch) }); }
   catch (e) { console.warn('patch order', e.message); }
 }
+async function cloudDeleteOrder(id) {
+  try { await sb('orders?id=eq.' + encodeURIComponent(id), { method: 'DELETE', headers: { Prefer: 'return=minimal' } }); return true; }
+  catch (e) { console.warn('delete order', e.message); return false; }
+}
 async function cloudPushState() {
   try {
     await sb('app_state', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },

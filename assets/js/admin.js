@@ -185,7 +185,7 @@ function adminSettings() {
     <div class="field"><label>شريط الإعلان</label><input id="sann" value="${esc(st.announcement)}"></div>
     <button class="btn block gold" data-act="admSaveSettings">حفظ الإعدادات</button></div>
   <div class="chart"><h3>QR المنيو للطاولات</h3><p style="font-size:12px;color:#7d7a70;margin-bottom:8px">كل كود يفتح منيو المطعم مربوط برقم الطاولة.</p>
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px">${[1, 2, 3, 4, 5, 6].map(n => `<div style="text-align:center;font-size:12px"><img src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(location.origin + location.pathname + '#/menu?table=' + n)}" style="width:100%;border-radius:10px"><div>طاولة ${n}</div></div>`).join('')}</div></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px">${[1, 2, 3, 4, 5, 6].map(n => `<div style="text-align:center;font-size:12px"><img src="https://quickchart.io/qr?size=180&margin=1&text=${encodeURIComponent(location.origin + location.pathname + '#/menu?table=' + n)}" style="width:100%;border-radius:10px;background:#fff" alt="QR طاولة ${n}" loading="lazy"><div>طاولة ${n}</div></div>`).join('')}</div></div>
   <div class="chart"><h3>الأدوات</h3><div style="display:grid;gap:8px">
     <button class="btn ghost" data-act="admDemo">🎬 تحميل بيانات ديمو للعرض</button>
     <button class="btn ghost" data-act="admDemoClear">🧹 مسح بيانات الديمو</button>

@@ -48,6 +48,11 @@ function setQty(idx, d) {
 }
 
 /* shell */
+function applyTheme() {
+  const t = (S.settings && S.settings.theme) || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  document.documentElement.setAttribute('data-theme', t);
+}
+
 function paintShell() {
   const demoBar = DEMO_LOCAL ? '<div style="background:#8a6d3b;color:#fff;font-size:12px;text-align:center;padding:6px 10px">وضع ديمو — كل حاجة على جهازك، مفيش طلبات بتوصل للمطعم</div>' : '';
   if (DEMO_LOCAL && !document.getElementById('demobar')) { const d = document.createElement('div'); d.id = 'demobar'; d.innerHTML = demoBar; document.body.prepend(d); }
@@ -56,6 +61,7 @@ function paintShell() {
     <a class="logo" href="#/">${S.settings.logo ? `<img class="logopic" src="${S.settings.logo}" alt="">` : `<i>${esc((S.settings.name||"مطعم")[0])}</i>`}${esc(S.settings.name||"مطعم")}</a>
     <span class="spacer"></span>
     <span class="pill ${st.open ? '' : 'off'}"><i></i>${st.open ? 'مفتوح' : 'مغلق'}</span>
+    <button class="iconbtn" data-act="themeToggle" title="الوضع الليلي">🌙</button>
     <a class="iconbtn" href="#/cart">🛒${cartCount() ? `<span class="badge">${cartCount()}</span>` : ''}</a>
   </div>${st.announcement ? `<div class="announce">${esc(st.announcement)}</div>` : ''}</div>`;
 
@@ -442,6 +448,7 @@ document.addEventListener('click', e => {
   else if (a === 'admPromo') { const p = S.promos.find(x => x.code === id); if (p) { p.active = !p.active; save(); renderAdmin(); } }
   else if (a === 'admNewPromo') { adminNewPromo(); }
   else if (a === 'admSetting') { adminToggleSetting(t.dataset.k); }
+  else if (a === 'themeToggle') { S.settings.theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'; save(); applyTheme(); cloudPushState(); }
   else if (a === 'admLogoClear') { S.settings.logo = ''; save(); cloudPushState(); renderAdmin(); }
   else if (a === 'admSaveSettings') { adminSaveSettings(); }
   else if (a === 'adminFilter') { window._adminFilter = t.dataset.f; renderAdmin(); }
@@ -474,7 +481,7 @@ function boot() {
   window.addEventListener('storage', () => { S = JSON.parse(localStorage.getItem(LS) || '{}').items ? JSON.parse(localStorage.getItem(LS)) : S; paintShell(); });
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); window._installPrompt = e; });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
-  applyBrand();
+  applyBrand(); applyTheme();
   route();
   (staffToken() ? cloudPull() : cloudPullPublic()).then(ok => { if (ok) { paintShell(); route(); } });
   startCloudWatch();

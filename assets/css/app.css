@@ -147,7 +147,7 @@ img{display:block;max-width:100%}
 .stat .d{font-size:11px;color:var(--ok)}
 .bars{display:flex;align-items:flex-end;gap:8px;height:110px;padding:0 14px 8px;max-width:760px;margin:auto}
 .bar{flex:1;background:linear-gradient(180deg,var(--g2),var(--g));border-radius:8px 8px 4px 4px;position:relative;min-height:4px}
-.bar span{position:absolute;bottom:-18px;left:0;right:0;text-align:center;font-size:10px;color:var(--mut)}
+.bars .bar span{position:absolute;bottom:-18px;left:0;right:0;text-align:center;font-size:10px;color:var(--mut)}
 .rate{color:var(--gold);letter-spacing:2px;font-size:15px}
 .stars{display:flex;gap:6px;font-size:26px;justify-content:center;margin:10px 0}
 .stars i{cursor:pointer;color:#ddd6c6;font-style:normal}

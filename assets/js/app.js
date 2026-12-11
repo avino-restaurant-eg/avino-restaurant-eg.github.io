@@ -68,6 +68,7 @@ function paintShell() {
 
 /* router */
 function route() {
+  document.title = (S.settings.name || 'المطعم') + ' | اطلب أونلاين';
   const tm = (location.hash || '').match(/[?&]table=(\d+)/); if (tm) window._table = tm[1];
   const h = (location.hash || '#/').replace(/^#\/?/, '').split('?')[0];
   const [view, a] = h.split('/');
@@ -221,6 +222,7 @@ function checkoutView() {
       <div class="field"><label>العنوان بالتفصيل</label><input id="caddr" value="${esc(pr.address)}" placeholder="شارع، رقم العمارة، الدور، علامة مميزة"></div>
     </div>
     <div class="field"><label>ملاحظات للأوردر</label><input id="cnotes" placeholder="مثال: من فضلك اتصل قبل الوصول"></div>
+    <div class="field"><label>وقت الطلب</label><select id="csched"><option value="asap">في أقرب وقت</option><option value="30">بعد 30 دقيقة</option><option value="60">بعد ساعة</option><option value="120">بعد ساعتين</option></select></div>
     <div class="field"><label>طريقة الدفع</label>
       <select id="cpay"><option value="cash">كاش عند الاستلام</option><option value="card">فيزا عند الاستلام</option></select></div>
     <div class="sum" style="margin-top:14px"><div><span>${S.cart.length} صنف</span><span>${fmt(t.sub)}</span></div>
@@ -288,7 +290,7 @@ function trackView(id) {
   <div class="wrap" style="padding-top:16px">
     <div style="display:flex;justify-content:space-between;align-items:center"><h1 style="font-size:20px;font-weight:800">طلب رقم #${o.number}</h1>
       <span class="badge-st ${STATUS[o.status].cls}">${STATUS[o.status].label}</span></div>
-    <p style="font-size:12.5px;color:#7d7a70;margin:4px 0 14px">${new Date(o.at).toLocaleString('ar-EG')} • ${o.type === 'delivery' ? 'توصيل' : 'استلام'}</p>
+    <p style="font-size:12.5px;color:#7d7a70;margin:4px 0 14px">${new Date(o.at).toLocaleString('ar-EG')} • ${o.type === 'delivery' ? 'توصيل' : 'استلام'}${o.sched && o.sched !== 'asap' ? ' • مجدول بعد ' + o.sched + ' دقيقة' : ''}${o.driver ? ' • المندوب: ' + esc(o.driver) : ''}</p>
     ${o.status === 'cancelled' ? `<div class="sum" style="color:#d64545">تم إلغاء الطلب</div>` : `<div class="steps">${flow.map((s, i) => `<div class="step ${i < idx ? 'done' : ''} ${i === idx ? 'now' : ''}"><div class="dot">${i < idx ? '✓' : i + 1}</div><div><div class="t">${labels[s]}</div><div class="s">${i === idx ? 'الوقت المتوقع: ' + (S.settings.prepMinutes + (o.type === 'delivery' ? 15 : 0)) + ' دقيقة من الاستلام' : ''}</div></div></div>`).join('')}</div>`}
     <div class="sum"><div><span>الأصناف</span><span>${o.items.reduce((a, c) => a + c.qty, 0)}</span></div>
       ${o.items.map(i => `<div style="font-size:12.5px;color:#4a5a52"><span>${i.qty}× ${esc(i.name)}</span><span>${fmt(i.price * i.qty)}</span></div>`).join('')}

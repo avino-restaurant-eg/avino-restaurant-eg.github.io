@@ -105,7 +105,7 @@ function adminOrders() {
       ${o.status === 'new' ? `<button class="btn sm" data-act="admStatus" data-id="${o.id}" data-s="accepted">✅ قبول</button><button class="btn sm danger" data-act="admStatus" data-id="${o.id}" data-s="cancelled">✖ رفض</button>` : ''}
       ${STATUS[o.status].next ? `<button class="btn sm gold" data-act="admStatus" data-id="${o.id}" data-s="${STATUS[o.status].next}">➡ ${STATUS[o.status].next === 'delivering' ? 'خرج للتوصيل' : STATUS[o.status].next === 'done' ? 'تم التسليم' : 'ابدأ التحضير'}</button>` : ''}
       ${['new', 'accepted'].includes(o.status) ? `<button class="btn sm ghost" data-act="admStatus" data-id="${o.id}" data-s="cancelled">إلغاء</button>` : ''}
-      <a class="btn sm ghost" href="tel:${esc(o.customer.phone)}">📞</a>${isOwner() ? `<button class="btn sm danger" data-act="admDeleteOrder" data-id="${o.id}">🗑</button>` : ''}</div></div>`).join('') : `<div class="empty"><div class="e">🧾</div>مفيش طلبات في القسم ده</div>`}`;
+      <a class="btn sm ghost" href="tel:${esc(o.customer.phone)}">📞</a><button class="btn sm ghost" data-act="admPrint" data-id="${o.id}">🖨️</button>${isOwner() ? `<button class="btn sm danger" data-act="admDeleteOrder" data-id="${o.id}">🗑</button>` : ''}</div></div>`).join('') : `<div class="empty"><div class="e">🧾</div>مفيش طلبات في القسم ده</div>`}`;
 }
 
 function adminMenu() {
@@ -184,7 +184,11 @@ function adminSettings() {
     <div class="field"><label>وقت التحضير (دقيقة)</label><input id="sprep" type="number" value="${st.prepMinutes}"></div>
     <div class="field"><label>شريط الإعلان</label><input id="sann" value="${esc(st.announcement)}"></div>
     <button class="btn block gold" data-act="admSaveSettings">حفظ الإعدادات</button></div>
+  <div class="chart"><h3>QR المنيو للطاولات</h3><p style="font-size:12px;color:#7d7a70;margin-bottom:8px">كل كود يفتح منيو المطعم مربوط برقم الطاولة.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px">${[1, 2, 3, 4, 5, 6].map(n => `<div style="text-align:center;font-size:12px"><img src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(location.origin + location.pathname + '#/menu?table=' + n)}" style="width:100%;border-radius:10px"><div>طاولة ${n}</div></div>`).join('')}</div></div>
   <div class="chart"><h3>الأدوات</h3><div style="display:grid;gap:8px">
+    <button class="btn ghost" data-act="admDemo">🎬 تحميل بيانات ديمو للعرض</button>
+    <button class="btn ghost" data-act="admDemoClear">🧹 مسح بيانات الديمو</button>
     <button class="btn ghost" data-act="admExport">⬇ تصدير الطلبات CSV</button>
     <button class="btn ghost danger" data-act="admReset">🗑 إعادة ضبط بيانات الديمو</button></div></div>`;
 }
@@ -261,3 +265,55 @@ async function admStaffAdd() {
 }
 async function admStaffRole(id, role) { try { await staffUpdate(id, role, null); toast('تم تحديث الدور'); } catch (e) { toast('فشل التحديث'); } }
 async function admStaffToggle(id, active) { try { await staffUpdate(id, null, !active); loadStaff(); } catch (e) { toast('فشل التحديث'); } }
+
+/* printable receipt (80mm) */
+function printReceipt(id) {
+  const o = S.orders.find(x => x.id === id); if (!o) return;
+  const st = S.settings;
+  const rows = o.items.map(i => `<tr><td>${i.qty}×</td><td>${esc(i.name)}${(i.opts || []).length ? `<div class="sm">${esc(i.opts.join(' • '))}</div>` : ''}</td><td>${fmt(i.price * i.qty)}</td></tr>`).join('');
+  const w = window.open('', '_blank', 'width=380,height=640');
+  if (!w) return toast('المتصفح منع نافذة الطباعة');
+  w.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>فاتورة #${o.number}</title>
+  <style>body{font-family:Tajawal,system-ui,sans-serif;width:76mm;margin:0 auto;padding:6mm 3mm;font-size:12px;color:#000}
+  h1{font-size:16px;text-align:center;margin:0 0 2px}.c{text-align:center;font-size:11px;margin-bottom:6px}
+  table{width:100%;border-collapse:collapse;margin:6px 0}td{padding:3px 0;vertical-align:top;border-bottom:1px dashed #bbb}
+  td:last-child{text-align:left;white-space:nowrap}.sm{font-size:10px;color:#444}
+  .tot{display:flex;justify-content:space-between;font-size:12px;padding:2px 0}.grand{font-size:15px;font-weight:800;border-top:1px solid #000;margin-top:4px;padding-top:4px}
+  .f{text-align:center;font-size:10px;margin-top:8px}@media print{@page{margin:0}}</style></head><body>
+  <h1>${esc(st.name)}</h1><div class="c">${esc(st.address)}<br>${esc(st.phone)}</div>
+  <div style="display:flex;justify-content:space-between;font-size:11px"><span>طلب #${o.number}</span><span>${new Date(o.at).toLocaleString('ar-EG')}</span></div>
+  <div style="font-size:11px">${o.type === 'delivery' ? 'توصيل' : o.type === 'pickup' ? 'استلام' : 'طاولة'}${o.table ? ' — طاولة ' + esc(o.table) : ''}${o.customer && o.customer.name ? ' — ' + esc(o.customer.name) : ''}</div>
+  ${o.type === 'delivery' && o.customer ? `<div class="sm">${esc(o.customer.area || '')} ${esc(o.customer.address || '')}<br>${esc(o.customer.phone || '')}</div>` : ''}
+  <table>${rows}</table>
+  <div class="tot"><span>المجموع</span><span>${fmt(o.sub)}</span></div>
+  ${o.disc ? `<div class="tot"><span>خصم</span><span>-${fmt(o.disc)}</span></div>` : ''}
+  ${o.fee ? `<div class="tot"><span>التوصيل</span><span>${fmt(o.fee)}</span></div>` : ''}
+  <div class="tot grand"><span>الإجمالي</span><span>${fmt(o.total)}</span></div>
+  <div class="f">شكراً لطلبك من ${esc(st.name)}<br>${esc(st.tagline || '')}</div>
+  <script>setTimeout(()=>window.print(),350)<\/script></body></html>`);
+  w.document.close();
+}
+
+/* demo data for sales demos */
+function loadDemo() {
+  const names = ['أحمد', 'منى', 'خالد', 'سلمى', 'يوسف', 'نورهان'];
+  const sts = ['new', 'accepted', 'preparing', 'delivering', 'done', 'cancelled'];
+  const items = S.items.slice(0, 12);
+  const demo = sts.map((st, i) => {
+    const its = [items[i % items.length], items[(i + 3) % items.length]];
+    const lines = its.map(it => ({ id: it.id, name: it.name, price: it.price, qty: 1 + (i % 2), opts: [], note: '' }));
+    const sub = lines.reduce((a, l) => a + l.price * l.qty, 0);
+    const at = new Date(Date.now() - i * 37 * 60000).toISOString();
+    return { id: 'DEMO' + i, number: 900 + i, at, type: i % 3 === 0 ? 'pickup' : 'delivery', token: 'demo' + i, driver: '', table: '',
+      items: lines, sub, disc: 0, fee: i % 3 === 0 ? 0 : S.settings.deliveryFee, total: sub + (i % 3 === 0 ? 0 : S.settings.deliveryFee),
+      promo: '', customer: { name: names[i % names.length], phone: '0100000000' + i, area: 'الشرق', address: 'شارع الديمو ' + (i + 1), notes: '' },
+      pay: 'cash', status: st, history: [{ s: st, at }], rating: st === 'done' ? 5 : 0, review: '', demo: true };
+  });
+  S.orders = [...demo, ...S.orders.filter(o => !o.demo)];
+  S.bookings = [...[0, 1, 2].map(i => ({ id: 'DBK' + i, at: new Date().toISOString(), date: new Date(Date.now() + (i + 1) * 86400000).toISOString().slice(0, 10), time: ['20:00', '21:00', '19:30'][i], guests: 2 + i, name: names[i], phone: '0100000000' + i, notes: '', status: i === 0 ? 'pending' : 'confirmed', demo: true })), ...S.bookings.filter(b => !b.demo)];
+  save(); toast('تم تحميل بيانات الديمو'); renderAdmin();
+}
+function clearDemo() {
+  S.orders = S.orders.filter(o => !o.demo); S.bookings = S.bookings.filter(b => !b.demo);
+  save(); toast('تم مسح بيانات الديمو'); renderAdmin();
+}

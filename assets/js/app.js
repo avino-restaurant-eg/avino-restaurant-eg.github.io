@@ -68,7 +68,8 @@ function paintShell() {
 
 /* router */
 function route() {
-  const h = (location.hash || '#/').replace(/^#\/?/, '');
+  const tm = (location.hash || '').match(/[?&]table=(\d+)/); if (tm) window._table = tm[1];
+  const h = (location.hash || '#/').replace(/^#\/?/, '').split('?')[0];
   const [view, a] = h.split('/');
   paintShell();
   const app = $('#app');
@@ -123,7 +124,7 @@ function menuView(cat) {
   <div class="search"><span>🔍</span><input id="q" placeholder="دوّر على أكلة..." value="${esc(q)}"></div>
   <div class="chips"><button class="chip ${activeCat === 'all' ? 'on' : ''}" data-act="cat" data-id="all">الكل</button>
   ${S.categories.map(c => `<button class="chip ${activeCat === c.id ? 'on' : ''}" data-act="cat" data-id="${c.id}">${esc(c.name)}</button>`).join('')}</div>
-  <div class="sec"><h2>${activeCat === 'all' ? 'كل المنيو' : esc((catById(activeCat) || {}).name || '')} <small style="font-weight:600;color:#7d7a70;font-size:12px">(${list.length} صنف)</small></h2></div>
+  <div class="sec"><h2>${activeCat === 'all' ? 'كل المنيو' : esc((catById(activeCat) || {}).name || '')} <small style="font-weight:600;color:#7d7a70;font-size:12px">(${list.length} صنف)</small></h2>${window._table ? `<span class="pill">🍽️ طاولة ${esc(window._table)}</span>` : ''}</div>
   ${list.length ? `<div class="grid">${list.map(card).join('')}</div>` : `<div class="empty"><div class="e">🍽️</div>مفيش نتايج للبحث ده</div>`}
   <div style="height:16px"></div>`;
   const qi = $('#q');
@@ -253,7 +254,7 @@ function placeOrder() {
   if (type === 'delivery' && addr.length < 5) return toast('اكتب العنوان بالتفصيل');
   const fee = type === 'delivery' ? t.fee : 0;
   const order = {
-    id: uid('ORD'), number: S.seq++, at: nowISO(), type, token: randHex(16), driver: '',
+    id: uid('ORD'), number: S.seq++, at: nowISO(), type, token: randHex(16), driver: '', table: window._table || '',
     items: S.cart.map(c => ({ id: c.id, name: c.name, price: c.price, qty: c.qty, opts: c.opts, note: c.note })),
     sub: t.sub, disc: t.disc, fee, total: t.sub - t.disc + fee, promo: S.promo || '',
     customer: { name, phone, area, address: addr, notes }, pay,

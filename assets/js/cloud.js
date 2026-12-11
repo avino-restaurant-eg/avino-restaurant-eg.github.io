@@ -71,9 +71,10 @@ async function cloudPushState() {
 }
 
 function mergeOrders(remote) {
-  const byId = {}, remoteIds = new Set(remote.map(r => r.id)), fresh = Date.now() - 15 * 60 * 1000;
-  S.orders.filter(o => remoteIds.has(o.id) || new Date(o.at).getTime() > fresh).forEach(o => byId[o.id] = o);
-  remote.forEach(r => { const o = { ...r, at: r.at || new Date().toISOString() }; const l = byId[o.id]; byId[o.id] = l ? { ...l, ...o } : o; });
+  // staff view: the database is the source of truth; keep only very recent local orders still being pushed
+  const byId = {}, remoteIds = new Set(remote.map(r => r.id)), inflight = Date.now() - 3 * 60 * 1000;
+  S.orders.filter(o => !remoteIds.has(o.id) && new Date(o.at).getTime() > inflight).forEach(o => byId[o.id] = o);
+  remote.forEach(r => { byId[r.id] = { ...(byId[r.id] || {}), ...r, at: r.at || new Date().toISOString() }; });
   S.orders = Object.values(byId).sort((a, b) => new Date(b.at) - new Date(a.at));
 }
 

@@ -132,11 +132,32 @@ async function cloudPull() {
 }
 
 let _cloudTimer = null;
+function playPing() {
+  try {
+    const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+    const ctx = new A(), o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.value = 880; g.gain.value = 0.12;
+    o.connect(g); g.connect(ctx.destination); o.start();
+    setTimeout(() => { o.frequency.value = 1180; }, 160);
+    setTimeout(() => { o.stop(); ctx.close(); }, 380);
+  } catch (e) { }
+}
+
+let _knownOrderIds = null;
 function startCloudWatch() {
   if (_cloudTimer) return;
   _cloudTimer = setInterval(async () => {
     if (!location.hash.startsWith('#/admin') || !staffToken()) return;
+    const before = new Set((S.orders || []).map(o => o.id));
     const ok = await cloudPull();
+    if (ok) {
+      const fresh = (S.orders || []).filter(o => !before.has(o.id) && o.status === 'new');
+      if (_knownOrderIds && fresh.length) {
+        playPing();
+        if (typeof toast === 'function') toast('🔔 طلب جديد وصل');
+      }
+      _knownOrderIds = before;
+    }
     if (ok && typeof renderAdmin === 'function') renderAdmin();
   }, 15000);
 }

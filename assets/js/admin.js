@@ -57,6 +57,15 @@ function renderAdmin() {
   app.innerHTML = `<div class="apanel">${(v[adminTab] || adminDash)()}</div>`;
 }
 
+
+function todayKey(d) { return new Date(d).toISOString().slice(0, 10); }
+function adminStatus(id, st) {
+  const o = S.orders.find(x => x.id === id); if (!o) return;
+  o.status = st; o.history.push({ s: st, at: nowISO() }); save();
+  cloudPatchOrder(o.id, { status: st, history: o.history });
+  renderAdmin(); toast('تم تحديث حالة الطلب #' + o.number);
+}
+
 function adminDash() {
   const today = todayKey(new Date());
   const to = S.orders.filter(o => todayKey(o.at) === today);

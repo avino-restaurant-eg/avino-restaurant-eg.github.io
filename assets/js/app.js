@@ -9,12 +9,12 @@ const nowISO = () => new Date().toISOString();
 function defaults() {
   return {
     settings: { ...SETTINGS }, categories: CATEGORIES.map(c => ({ ...c })),
-    items: ITEMS.map(i => ({ ...i })), promos: PROMOS.map(p => ({ ...p })),
+    items: ITEMS.map(i => ({ available: true, ...i })), promos: PROMOS.map(p => ({ ...p })),
     orders: [], bookings: [], favorites: [], cart: [],
     profile: { name: '', phone: '', area: '', address: '' }, seq: 1001
   };
 }
-let S = (() => { try { const r = JSON.parse(localStorage.getItem(LS)); if (r && r.items) return r; } catch (e) { } const d = defaults(); localStorage.setItem(LS, JSON.stringify(d)); return d; })();
+let S = (() => { try { const r = JSON.parse(localStorage.getItem(LS)); if (r && r.items) { r.items.forEach(i => { if (i.available === undefined) i.available = true; }); return r; } } catch (e) { } const d = defaults(); localStorage.setItem(LS, JSON.stringify(d)); return d; })();
 function save() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { } }
 function toast(msg) {
   const t = $('#toast'); t.innerHTML = `<div class="toast">${esc(msg)}</div>`;

@@ -49,6 +49,8 @@ function setQty(idx, d) {
 
 /* shell */
 function paintShell() {
+  const demoBar = DEMO_LOCAL ? '<div style="background:#8a6d3b;color:#fff;font-size:12px;text-align:center;padding:6px 10px">وضع ديمو — كل حاجة على جهازك، مفيش طلبات بتوصل للمطعم</div>' : '';
+  if (DEMO_LOCAL && !document.getElementById('demobar')) { const d = document.createElement('div'); d.id = 'demobar'; d.innerHTML = demoBar; document.body.prepend(d); }
   const st = S.settings;
   $('#topbar').innerHTML = `<div class="top"><div class="bar">
     <a class="logo" href="#/"><i>${esc((S.settings.name||"مطعم")[0])}</i>${esc(S.settings.name||"مطعم")}</a>

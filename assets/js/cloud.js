@@ -1,4 +1,6 @@
 /* Avino cloud sync: Supabase REST, public key + staff session tokens */
+/* demo mode: ?demo=1 keeps everything on the visitor's device so a stranger's trial never reaches the restaurant */
+const DEMO_LOCAL = new URLSearchParams(location.search).get('demo') === '1';
 const CLOUD = { url: 'https://yrcfbswlwjgupshfnetk.supabase.co', key: 'sb_publishable_Vzm4nkM0lu_Gft23D1CnAw_LSqW9cPR' };
 
 function staffToken() { try { return JSON.parse(sessionStorage.getItem('avino.staff') || 'null')?.token || ''; } catch (e) { return ''; } }
@@ -44,6 +46,7 @@ const staffUpdate = (id, role, active) => rpc('staff_update', { p_token: staffTo
 
 /* customer side */
 async function cloudPushOrder(o) {
+  if (DEMO_LOCAL) return;
   // only columns that exist on the orders table; anything else makes PostgREST reject the whole row
   const row = { id: o.id, number: o.number, at: o.at, type: o.type, items: o.items, sub: o.sub, disc: o.disc,
     fee: o.fee, total: o.total, promo: o.promo, customer: o.customer, pay: o.pay, status: o.status,
@@ -58,18 +61,21 @@ async function rateOrderCloud(token, rating, review) {
   try { return await rpc('rate_order', { t: token, p_rating: rating, p_review: review || '' }); } catch (e) { return null; }
 }
 async function cloudPushBooking(b) {
+  if (DEMO_LOCAL) return;
   try { await sb('bookings', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify([b]) }); }
   catch (e) { console.warn('push booking', e.message); }
 }
 
 /* staff side */
 async function cloudPatchOrder(id, patch) {
+  if (DEMO_LOCAL) return;
   const clean = {};
   for (const k of ['status', 'history', 'customer', 'rating', 'review', 'pay']) if (patch[k] !== undefined) clean[k] = patch[k];
   try { await sb('orders?id=eq.' + encodeURIComponent(id), { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(clean) }); }
   catch (e) { console.warn('patch order', e.message); }
 }
 async function cloudDeleteOrder(id) {
+  if (DEMO_LOCAL) return true;
   try { await sb('orders?id=eq.' + encodeURIComponent(id), { method: 'DELETE', headers: { Prefer: 'return=minimal' } }); return true; }
   catch (e) { console.warn('delete order', e.message); return false; }
 }

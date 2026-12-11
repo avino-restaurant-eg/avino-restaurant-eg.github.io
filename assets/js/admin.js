@@ -1,37 +1,59 @@
 /* Avino admin dashboard */
 let adminTab = 'dash';
-const isAdmin = () => sessionStorage.getItem('avino.admin') === '1';
-function adminLogin() {
-  const v = ($('#apass') || {}).value || '';
-  if (v === (S.settings.adminPass || 'avino2026')) { sessionStorage.setItem('avino.admin', '1'); toast('أهلاً بيك في لوحة التحكم'); renderAdmin(); }
-  else toast('كلمة المرور غلط');
+const isAdmin = () => !!staffToken();
+async function adminLogin() {
+  const email = (($('#aemail') || {}).value || '').trim(), pass = ($('#apass') || {}).value || '';
+  if (!email || !pass) return toast('اكتب الإيميل وكلمة المرور');
+  try { await cloudLogin(email, pass); toast('أهلاً بيك'); adminTab = 'dash'; renderAdmin(); }
+  catch (e) { toast('الإيميل أو كلمة المرور غلط'); }
 }
-function adminStatus(id, st) {
-  const o = S.orders.find(x => x.id === id); if (!o) return;
-  o.status = st; o.history.push({ s: st, at: nowISO() }); save(); cloudPatchOrder(o.id,{status:st,history:o.history}); renderAdmin(); toast('تم تحديث حالة الطلب #' + o.number);
+async function adminSetup() {
+  const name = (($('#aname') || {}).value || '').trim(), email = (($('#aemail') || {}).value || '').trim(), pass = ($('#apass') || {}).value || '';
+  if (!email || pass.length < 8) return toast('اكتب الإيميل وكلمة مرور 8 حروف على الأقل');
+  try {
+    const r = await staffBootstrap(email, pass, name);
+    if (r && r.error) return toast('الحساب موجود بالفعل');
+    await cloudLogin(email, pass); toast('تم إنشاء حساب المالك ✅'); renderAdmin();
+  } catch (e) { toast('مش قادر أنشئ الحساب'); }
 }
-function todayKey(d) { return new Date(d).toISOString().slice(0, 10); }
+function adminLogout() { cloudLogout().then(() => { adminTab = 'dash'; renderAdmin(); }); }
+
+function loginScreen() {
+  const app = $('#app'); $('#topbar').innerHTML = ''; $('#nav').innerHTML = ''; $('#cartbar').innerHTML = '';
+  app.innerHTML = `<div class="alogin"><div id="loginbox"><h1>لوحة إدارة المطعم</h1><p>جارٍ التحقق…</p></div></div>`;
+  staffExists().then(exists => {
+    const box = $('#loginbox'); if (!box) return;
+    box.innerHTML = exists
+      ? `<h1>لوحة إدارة المطعم</h1><p>ادخل ببيانات حسابك</p>
+        <div class="field"><label>الإيميل</label><input id="aemail" type="email" inputmode="email" placeholder="owner@restaurant.com"></div>
+        <div class="field"><label>كلمة المرور</label><input id="apass" type="password" placeholder="••••••••"></div>
+        <button class="btn block gold" data-act="adminlogin">دخول</button>
+        <a class="btn block ghost" style="margin-top:8px" href="#/">رجوع للموقع</a>`
+      : `<h1>إعداد المالك</h1><p>أول مرة: أنشئ حساب المالك للمطعم</p>
+        <div class="field"><label>اسم المطعم / المالك</label><input id="aname" placeholder="اسمك"></div>
+        <div class="field"><label>الإيميل</label><input id="aemail" type="email" inputmode="email"></div>
+        <div class="field"><label>كلمة المرور</label><input id="apass" type="password" placeholder="8 حروف على الأقل"></div>
+        <button class="btn block gold" data-act="adminsetup">إنشاء حساب المالك</button>
+        <a class="btn block ghost" style="margin-top:8px" href="#/">رجوع للموقع</a>`;
+    const pass = $('#apass'); if (pass) pass.addEventListener('keydown', e => { if (e.key === 'Enter') (exists ? adminLogin() : adminSetup()); });
+  });
+}
 
 function renderAdmin() {
   document.body.classList.add('admin');
   $('#cartbar').innerHTML = ''; $('#nav').innerHTML = '';
+  if (!isAdmin()) { loginScreen(); return; }
   const app = $('#app');
-  if (!isAdmin()) {
-    $('#topbar').innerHTML = '';
-    app.innerHTML = `<div class="alogin"><h1>لوحة تحكم أفينو</h1><p>ادخل بكلمة المرور لإدارة الطلبات والمنيو</p>
-      <div class="field"><label>كلمة المرور</label><input id="apass" type="password" placeholder="••••••"></div>
-      <button class="btn block gold" data-act="adminlogin">دخول</button>
-      <p style="font-size:11.5px;color:#7d7a70;margin-top:14px;text-align:center">كلمة المرور الافتراضية: avino2026 — غيّرها من الإعدادات</p>
-      <a class="btn block ghost" style="margin-top:8px" href="#/">رجوع للموقع</a></div>`;
-    $('#apass').addEventListener('keydown', e => { if (e.key === 'Enter') adminLogin(); });
-    return;
-  }
-  const tabs = [['dash', '📊 الرئيسية'], ['orders', '🧾 الطلبات'], ['menu', '📖 المنيو'], ['bookings', '🍽️ الحجوزات'], ['customers', '👥 العملاء'], ['promos', '🎁 العروض'], ['settings', '⚙️ الإعدادات']];
+  const all = [['dash', '📊 الرئيسية', ['owner', 'manager']], ['orders', '🧾 الطلبات', ['owner', 'manager', 'cashier', 'kitchen']], ['kitchen', '👨‍🍳 المطبخ', ['owner', 'manager', 'kitchen']], ['menu', '📖 المنيو', ['owner', 'manager']], ['bookings', '🍽️ الحجوزات', ['owner', 'manager', 'cashier']], ['customers', '👥 العملاء', ['owner', 'manager', 'cashier']], ['promos', '🎁 العروض', ['owner', 'manager']], ['staff', '👤 الفريق', ['owner']], ['settings', '⚙️ الإعدادات', ['owner', 'manager']]];
+  const role = staffRole();
+  const tabs = all.filter(t => t[2].includes(role)).map(t => [t[0], t[1]]);
+  if (!tabs.find(t => t[0] === adminTab)) adminTab = tabs[0][0];
   $('#topbar').innerHTML = `<div class="atop"><a class="logo" href="#/admin"><i>A</i>أفينو — إدارة</a><span class="spacer"></span>
     <span class="pill ${S.settings.open ? '' : 'off'}" style="background:rgba(255,255,255,.15);color:#fff"><i></i>${S.settings.open ? 'مفتوح' : 'مغلق'}</span>
+    <span style="font-size:11.5px;opacity:.85">${esc((staffSession() || {}).name || '')} · ${esc(roleLabel(role))}</span>
     <a class="iconbtn" href="#/" title="الموقع">🌐</a><button class="iconbtn" data-act="adminout">⏻</button></div>
     <div class="atabs">${tabs.map(([k, t]) => `<button class="atab ${adminTab === k ? 'on' : ''}" data-act="adminTab" data-tab="${k}">${t}</button>`).join('')}</div>`;
-  const v = { dash: adminDash, orders: adminOrders, menu: adminMenu, bookings: adminBookings, customers: adminCustomers, promos: adminPromos, settings: adminSettings };
+  const v = { dash: adminDash, orders: adminOrders, kitchen: adminKitchen, menu: adminMenu, bookings: adminBookings, customers: adminCustomers, promos: adminPromos, staff: adminStaff, settings: adminSettings };
   app.innerHTML = `<div class="apanel">${(v[adminTab] || adminDash)()}</div>`;
 }
 
@@ -174,3 +196,60 @@ function adminExport() {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'avino-orders.csv'; a.click();
 }
 function admReset() { if (confirm('هتتمسح كل الطلبات والحجوزات وترجع المنيو الأصلية. متأكد؟')) { localStorage.removeItem('avino.v3'); location.reload(); } }
+
+function roleLabel(r) { return ({ owner: 'مالك', manager: 'مدير', cashier: 'كاشير', kitchen: 'مطبخ' })[r] || r; }
+
+/* kitchen screen */
+function adminKitchen() {
+  const live = S.orders.filter(o => ['new', 'accepted', 'preparing'].includes(o.status));
+  if (!live.length) return `<div class="empty"><div class="e">👨‍🍳</div>مفيش طلبات في المطبخ دلوقتي</div>`;
+  return `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h2 style="font-size:17px">طلبات المطبخ (${live.length})</h2><span style="font-size:12px;color:#7d7a70">تحديث تلقائي</span></div>
+  ${live.map(o => {
+    const mins = Math.round((Date.now() - new Date(o.at).getTime()) / 60000);
+    const late = mins > 20;
+    return `<div class="ocard" style="${late ? 'border-right:5px solid #d64545' : 'border-right:5px solid #2e8b57'}">
+      <div class="h"><div><b style="font-size:18px">#${o.number}</b><div class="m">${o.type === 'delivery' ? 'توصيل' : 'استلام'} • ${mins} دقيقة ${late ? '⚠️ متأخر' : ''}</div></div>
+        <span class="badge-st ${STATUS[o.status].cls}">${STATUS[o.status].label}</span></div>
+      <div style="margin:8px 0;font-size:15px;line-height:1.9">${o.items.map(i => `<div><b>${i.qty}×</b> ${esc(i.name)}${(i.opts || []).length ? ` <span style="font-size:12px;color:#9a948a">(${esc(i.opts.join(' • '))})</span>` : ''}${i.note ? `<div style="font-size:12px;color:#c07a13">📝 ${esc(i.note)}</div>` : ''}</div>`).join('')}</div>
+      <div class="acts">
+        ${o.status === 'new' ? `<button class="btn" data-act="admStatus" data-id="${o.id}" data-s="accepted">قبول</button>` : ''}
+        ${o.status === 'accepted' ? `<button class="btn gold" data-act="admStatus" data-id="${o.id}" data-s="preparing">ابدأ التحضير</button>` : ''}
+        ${o.status === 'preparing' ? `<button class="btn" data-act="admStatus" data-id="${o.id}" data-s="${o.type === 'pickup' ? 'done' : 'delivering'}">${o.type === 'pickup' ? 'جاهز للاستلام' : 'خرج للتوصيل'}</button>` : ''}
+      </div></div>`;
+  }).join('')}`;
+}
+
+/* staff */
+function adminStaff() {
+  const el = $('#stafflist');
+  if (!el) setTimeout(loadStaff, 50);
+  return `<div class="chart"><h3>إضافة عضو فريق</h3>
+    <div class="two"><div class="field"><label>الاسم</label><input id="stname" placeholder="اسم الموظف"></div>
+    <div class="field"><label>الإيميل</label><input id="stemail" type="email" placeholder="staff@restaurant.com"></div></div>
+    <div class="two"><div class="field"><label>كلمة المرور</label><input id="stpass" type="password" placeholder="8 حروف على الأقل"></div>
+    <div class="field"><label>الدور</label><select id="strole"><option value="cashier">كاشير</option><option value="kitchen">مطبخ</option><option value="manager">مدير</option></select></div></div>
+    <button class="btn block gold" data-act="admStaffAdd">إضافة العضو</button></div>
+  <div class="chart"><h3>الفريق</h3><div id="stafflist"><p style="font-size:13px;color:#7d7a70">جارٍ التحميل…</p></div></div>
+  <p style="font-size:12px;color:#7d7a70">الأدوار: المالك كل الصلاحيات، المدير كل حاجة ما عدا الفريق، الكاشير الطلبات والحجوزات والعملاء، المطبخ شاشة المطبخ فقط.</p>`;
+}
+async function loadStaff() {
+  const el = $('#stafflist'); if (!el) return;
+  try {
+    const list = await staffList();
+    el.innerHTML = (list || []).map(s => `<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f2eee5;flex-wrap:wrap">
+      <div style="flex:1;min-width:120px"><b style="font-size:13.5px">${esc(s.name || s.email)}</b><div style="font-size:11.5px;color:#7d7a70">${esc(s.email)}</div></div>
+      <select data-act="admStaffRole" data-id="${s.id}" style="width:auto;padding:6px 8px;font-size:12.5px">
+        ${['owner', 'manager', 'cashier', 'kitchen'].map(r => `<option value="${r}" ${s.role === r ? 'selected' : ''}>${roleLabel(r)}</option>`).join('')}
+      </select>
+      <button class="btn sm ${s.active ? 'ghost' : 'danger'}" data-act="admStaffToggle" data-id="${s.id}" data-active="${s.active}">${s.active ? 'نشط' : 'موقوف'}</button>
+    </div>`).join('') || '<p style="font-size:13px;color:#7d7a70">مفيش أعضاء لسه</p>';
+  } catch (e) { el.innerHTML = '<p style="font-size:13px;color:#d64545">مش قادر أجيب الفريق</p>'; }
+}
+async function admStaffAdd() {
+  const name = $('#stname').value.trim(), email = $('#stemail').value.trim(), pass = $('#stpass').value, role = $('#strole').value;
+  if (!email || pass.length < 8) return toast('الإيميل وكلمة مرور 8 حروف على الأقل');
+  try { const r = await staffAdd(email, pass, name, role); if (r && r.error) return toast('مش مسموح'); toast('تمت إضافة العضو'); renderAdmin(); }
+  catch (e) { toast('الإيميل مستخدم بالفعل'); }
+}
+async function admStaffRole(id, role) { try { await staffUpdate(id, role, null); toast('تم تحديث الدور'); } catch (e) { toast('فشل التحديث'); } }
+async function admStaffToggle(id, active) { try { await staffUpdate(id, null, !active); loadStaff(); } catch (e) { toast('فشل التحديث'); } }

@@ -1,23 +1,67 @@
-/* Avino cloud sync (Supabase REST, publishable key) */
+/* Avino cloud sync: Supabase REST, public key + staff session tokens */
 const CLOUD = { url: 'https://yrcfbswlwjgupshfnetk.supabase.co', key: 'sb_publishable_Vzm4nkM0lu_Gft23D1CnAw_LSqW9cPR' };
 
+function staffToken() { try { return JSON.parse(sessionStorage.getItem('avino.staff') || 'null')?.token || ''; } catch (e) { return ''; } }
+function staffSession() { try { return JSON.parse(sessionStorage.getItem('avino.staff') || 'null'); } catch (e) { return null; } }
+function setStaffSession(s) { if (s) sessionStorage.setItem('avino.staff', JSON.stringify(s)); else sessionStorage.removeItem('avino.staff'); }
+function staffRole() { return (staffSession() || {}).role || ''; }
+const canManage = () => ['owner', 'manager'].includes(staffRole());
+const isOwner = () => staffRole() === 'owner';
+
 async function sb(path, opts = {}) {
+  const t = staffToken();
   const r = await fetch(CLOUD.url + '/rest/v1/' + path, {
     ...opts,
-    headers: { apikey: CLOUD.key, Authorization: 'Bearer ' + CLOUD.key, 'Content-Type': 'application/json', ...(opts.headers || {}) }
+    headers: {
+      apikey: CLOUD.key, Authorization: 'Bearer ' + CLOUD.key,
+      'Content-Type': 'application/json', ...(t ? { 'x-staff-token': t } : {}), ...(opts.headers || {})
+    }
   });
   if (!r.ok) throw new Error('cloud ' + r.status);
-  const t = await r.text(); return t ? JSON.parse(t) : null;
+  const txt = await r.text(); return txt ? JSON.parse(txt) : null;
 }
+const rpc = (fn, args) => sb('rpc/' + fn, { method: 'POST', body: JSON.stringify(args) });
 
-async function cloudPushOrder(o) {
-  try { await sb('orders', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify([{ ...o, at: o.at }]) }); } catch (e) { console.warn('push order', e.message); }
+/* staff auth */
+async function cloudLogin(email, pass) {
+  const r = await rpc('staff_login', { p_email: email, p_pass: pass });
+  if (r && r.token) { setStaffSession(r); return r; }
+  throw new Error((r && r.error) || 'login failed');
 }
-async function cloudPatchOrder(id, patch) {
-  try { await sb('orders?id=eq.' + encodeURIComponent(id), { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(patch) }); } catch (e) { console.warn('patch order', e.message); }
+async function cloudLogout() {
+  const t = staffToken();
+  setStaffSession(null);
+  if (t) { try { await rpc('staff_logout', { p_token: t }); } catch (e) { } }
+}
+async function staffExists() {
+  try { const r = await rpc('staff_ready', {}); return r === true || r === 'true'; }
+  catch (e) { return true; }
+}
+const staffBootstrap = (email, pass, name) => rpc('staff_bootstrap', { p_email: email, p_pass: pass, p_name: name });
+const staffList = () => rpc('staff_list', { p_token: staffToken() });
+const staffAdd = (email, pass, name, role) => rpc('staff_add', { p_token: staffToken(), p_email: email, p_pass: pass, p_name: name, p_role: role });
+const staffUpdate = (id, role, active) => rpc('staff_update', { p_token: staffToken(), p_id: id, p_role: role, p_active: active });
+
+/* customer side */
+async function cloudPushOrder(o) {
+  try { await sb('orders', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify([o]) }); }
+  catch (e) { console.warn('push order', e.message); }
+}
+async function trackOrder(token) {
+  try { return await rpc('track_order', { t: token }); } catch (e) { return null; }
+}
+async function rateOrderCloud(token, rating, review) {
+  try { return await rpc('rate_order', { t: token, p_rating: rating, p_review: review || '' }); } catch (e) { return null; }
 }
 async function cloudPushBooking(b) {
-  try { await sb('bookings', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify([b]) }); } catch (e) { console.warn('push booking', e.message); }
+  try { await sb('bookings', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify([b]) }); }
+  catch (e) { console.warn('push booking', e.message); }
+}
+
+/* staff side */
+async function cloudPatchOrder(id, patch) {
+  try { await sb('orders?id=eq.' + encodeURIComponent(id), { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(patch) }); }
+  catch (e) { console.warn('patch order', e.message); }
 }
 async function cloudPushState() {
   try {
@@ -27,25 +71,35 @@ async function cloudPushState() {
 }
 
 function mergeOrders(remote) {
-  const byId = {};
-  const remoteIds = new Set(remote.map(r => r.id));
-  const fresh = Date.now() - 15 * 60 * 1000;
-  // drop local-only orders older than 15 min: the cloud is the source of truth for orders
+  const byId = {}, remoteIds = new Set(remote.map(r => r.id)), fresh = Date.now() - 15 * 60 * 1000;
   S.orders.filter(o => remoteIds.has(o.id) || new Date(o.at).getTime() > fresh).forEach(o => byId[o.id] = o);
-  remote.forEach(r => {
-    const o = { ...r, at: r.at || new Date().toISOString() };
-    const local = byId[o.id];
-    if (!local) byId[o.id] = o;
-    else if (new Date(o.at) >= new Date(local.at)) byId[o.id] = { ...local, ...o };
-  });
+  remote.forEach(r => { const o = { ...r, at: r.at || new Date().toISOString() }; const l = byId[o.id]; byId[o.id] = l ? { ...l, ...o } : o; });
   S.orders = Object.values(byId).sort((a, b) => new Date(b.at) - new Date(a.at));
 }
 
+async function cloudPullPublic() {
+  try {
+    const state = await sb('app_state?select=*&id=eq.1');
+    const st = state && state[0] && state[0].data;
+    if (st && st.items && st.items.length) {
+      const stamp = state[0].updated_at;
+      if (!S.stateStamp || !stamp || new Date(stamp) > new Date(S.stateStamp)) {
+        S.items = st.items; S.categories = st.categories || S.categories;
+        S.promos = st.promos || S.promos; S.settings = st.settings || S.settings;
+        if (st.seq) S.seq = Math.max(S.seq, st.seq);
+        S.stateStamp = stamp; save();
+      }
+    }
+    return true;
+  } catch (e) { return false; }
+}
+
 async function cloudPull() {
+  if (!staffToken()) return false;
   try {
     const [orders, bookings, state] = await Promise.all([
-      sb('orders?select=*&order=at.desc&limit=200'),
-      sb('bookings?select=*&order=at.desc&limit=200'),
+      sb('orders?select=*&order=at.desc&limit=300'),
+      sb('bookings?select=*&order=at.desc&limit=300'),
       sb('app_state?select=*&id=eq.1')
     ]);
     if (Array.isArray(orders)) mergeOrders(orders);
@@ -55,25 +109,23 @@ async function cloudPull() {
     }
     const st = state && state[0] && state[0].data;
     if (st && st.items && st.items.length) {
-      const stamp = st.updated_at || (state[0] && state[0].updated_at);
+      const stamp = state[0].updated_at;
       if (!S.stateStamp || !stamp || new Date(stamp) > new Date(S.stateStamp)) {
         S.items = st.items; S.categories = st.categories || S.categories; S.promos = st.promos || S.promos; S.settings = st.settings || S.settings;
         if (st.seq) S.seq = Math.max(S.seq, st.seq);
         S.stateStamp = stamp;
       }
     }
-    save();
-    return true;
+    save(); return true;
   } catch (e) { console.warn('pull', e.message); return false; }
 }
 
-/* background refresh for the admin board */
 let _cloudTimer = null;
 function startCloudWatch() {
   if (_cloudTimer) return;
   _cloudTimer = setInterval(async () => {
-    if (!location.hash.startsWith('#/admin')) return;
+    if (!location.hash.startsWith('#/admin') || !staffToken()) return;
     const ok = await cloudPull();
-    if (ok) { if (typeof renderAdmin === 'function') renderAdmin(); }
-  }, 20000);
+    if (ok && typeof renderAdmin === 'function') renderAdmin();
+  }, 15000);
 }

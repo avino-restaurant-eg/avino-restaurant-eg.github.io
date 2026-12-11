@@ -5,6 +5,7 @@ const fmt = n => Math.round(n) + ' ج.م';
 const uid = p => p + Math.random().toString(36).slice(2, 7).toUpperCase();
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nowISO = () => new Date().toISOString();
+const randHex = (n = 16) => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
 
 function defaults() {
   return {
@@ -252,7 +253,7 @@ function placeOrder() {
   if (type === 'delivery' && addr.length < 5) return toast('اكتب العنوان بالتفصيل');
   const fee = type === 'delivery' ? t.fee : 0;
   const order = {
-    id: uid('ORD'), number: S.seq++, at: nowISO(), type,
+    id: uid('ORD'), number: S.seq++, at: nowISO(), type, token: randHex(16), driver: '',
     items: S.cart.map(c => ({ id: c.id, name: c.name, price: c.price, qty: c.qty, opts: c.opts, note: c.note })),
     sub: t.sub, disc: t.disc, fee, total: t.sub - t.disc + fee, promo: S.promo || '',
     customer: { name, phone, area, address: addr, notes }, pay,
@@ -271,10 +272,12 @@ function trackView(id) {
   const o = S.orders.find(x => x.id === id); if (!o) return ordersView();
   _trackTimer = setInterval(async () => {
     if (!location.hash.startsWith('#/track/')) { clearInterval(_trackTimer); _trackTimer = null; return; }
-    const before = (S.orders.find(x => x.id === id) || {}).status;
-    const ok = await cloudPull();
-    const after = (S.orders.find(x => x.id === id) || {}).status;
-    if (ok && after && after !== before) { trackView(id); paintShell(); }
+    const cur = S.orders.find(x => x.id === id); if (!cur || !cur.token) return;
+    const rem = await trackOrder(cur.token);
+    if (rem && rem.status && rem.status !== cur.status) {
+      cur.status = rem.status; if (rem.history) cur.history = rem.history; if (rem.driver) cur.driver = rem.driver;
+      save(); trackView(id); paintShell();
+    }
   }, 15000);
   const flow = o.type === 'pickup' ? ['new', 'accepted', 'preparing', 'done'] : ['new', 'accepted', 'preparing', 'delivering', 'done'];
   const labels = { new: 'تم استلام الطلب', accepted: 'المطعم قبِل الطلب', preparing: 'جاري التحضير', delivering: 'في الطريق إليك', done: 'تم التسليم' };
@@ -391,7 +394,7 @@ document.addEventListener('click', e => {
   else if (a === 'checkout') { location.hash = '#/checkout'; }
   else if (a === 'place') { placeOrder(); }
   else if (a === 'cancel') { const o = S.orders.find(x => x.id === id); if (o) { o.status = 'cancelled'; o.history.push({ s: 'cancelled', at: nowISO() }); save(); cloudPatchOrder(o.id,{status:'cancelled',history:o.history}); toast('تم إلغاء الطلب'); route(); } }
-  else if (a === 'rate') { const o = S.orders.find(x => x.id === id); if (o) { o.rating = +t.dataset.n; save(); cloudPatchOrder(o.id,{rating:o.rating}); toast('شكراً لتقييمك ' + '★'.repeat(o.rating)); route(); } }
+  else if (a === 'rate') { const o = S.orders.find(x => x.id === id); if (o) { o.rating = +t.dataset.n; save(); if (o.token) rateOrderCloud(o.token, o.rating, o.review || ''); toast('شكراً لتقييمك ' + '★'.repeat(o.rating)); route(); } }
   else if (a === 'reorder') { const o = S.orders.find(x => x.id === id); if (o) { o.items.forEach(i => { const it = itemById(i.id); if (it) S.cart.push({ key: uid('L'), id: it.id, name: it.name, img: it.img, price: i.price, qty: i.qty, opts: i.opts || [], note: i.note || '' }); }); save(); toast('تمت إضافة أصناف الطلب للسلة'); location.hash = '#/cart'; } }
   else if (a === 'saveprofile') { S.profile = { name: $('#pname').value.trim(), phone: $('#pphone').value.trim(), area: $('#parea').value, address: $('#paddr').value.trim() }; save(); toast('تم الحفظ'); }
   else if (a === 'usecode') { S.promo = t.dataset.c; save(); toast('الكود اتحفظ — هيتطبق في السلة'); location.hash = '#/menu'; }
@@ -407,7 +410,11 @@ document.addEventListener('click', e => {
   }
   else if (a === 'install') { if (window._installPrompt) { window._installPrompt.prompt(); window._installPrompt = null; } else toast('من متصفح الموبايل: مشاركة ← إضافة إلى الشاشة الرئيسية'); }
   else if (a === 'adminlogin') { adminLogin(); }
-  else if (a === 'adminout') { sessionStorage.removeItem('avino.admin'); route(); }
+  else if (a === 'adminout') { adminLogout(); }
+  else if (a === 'adminsetup') { adminSetup(); }
+  else if (a === 'admStaffAdd') { admStaffAdd(); }
+  else if (a === 'admStaffRole') { admStaffRole(id, t.value); }
+  else if (a === 'admStaffToggle') { admStaffToggle(id, t.dataset.active === 'true'); }
   else if (a === 'adminTab') { adminTab = t.dataset.tab; renderAdmin(); }
   else if (a === 'admStatus') { adminStatus(id, t.dataset.s); }
   else if (a === 'admItem') { adminEditItem(id); }
@@ -432,6 +439,6 @@ function boot() {
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); window._installPrompt = e; });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
   route();
-  cloudPull().then(ok => { if (ok) { paintShell(); route(); } });
+  (staffToken() ? cloudPull() : cloudPullPublic()).then(ok => { if (ok) { paintShell(); route(); } });
   startCloudWatch();
 }

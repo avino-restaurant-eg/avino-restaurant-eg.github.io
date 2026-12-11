@@ -259,7 +259,7 @@ function placeOrder() {
     status: 'new', history: [{ s: 'new', at: nowISO() }], rating: 0, review: ''
   };
   S.orders.unshift(order); S.profile = { ...S.profile, name, phone, area, address: addr };
-  S.cart = []; S.promo = ''; save();
+  S.cart = []; S.promo = ''; save(); cloudPushOrder(order);
   location.hash = '#/track/' + order.id;
   toast('تم إرسال طلبك ✅');
 }
@@ -381,8 +381,8 @@ document.addEventListener('click', e => {
   }
   else if (a === 'checkout') { location.hash = '#/checkout'; }
   else if (a === 'place') { placeOrder(); }
-  else if (a === 'cancel') { const o = S.orders.find(x => x.id === id); if (o) { o.status = 'cancelled'; o.history.push({ s: 'cancelled', at: nowISO() }); save(); toast('تم إلغاء الطلب'); route(); } }
-  else if (a === 'rate') { const o = S.orders.find(x => x.id === id); if (o) { o.rating = +t.dataset.n; save(); toast('شكراً لتقييمك ' + '★'.repeat(o.rating)); route(); } }
+  else if (a === 'cancel') { const o = S.orders.find(x => x.id === id); if (o) { o.status = 'cancelled'; o.history.push({ s: 'cancelled', at: nowISO() }); save(); cloudPatchOrder(o.id,{status:'cancelled',history:o.history}); toast('تم إلغاء الطلب'); route(); } }
+  else if (a === 'rate') { const o = S.orders.find(x => x.id === id); if (o) { o.rating = +t.dataset.n; save(); cloudPatchOrder(o.id,{rating:o.rating}); toast('شكراً لتقييمك ' + '★'.repeat(o.rating)); route(); } }
   else if (a === 'reorder') { const o = S.orders.find(x => x.id === id); if (o) { o.items.forEach(i => { const it = itemById(i.id); if (it) S.cart.push({ key: uid('L'), id: it.id, name: it.name, img: it.img, price: i.price, qty: i.qty, opts: i.opts || [], note: i.note || '' }); }); save(); toast('تمت إضافة أصناف الطلب للسلة'); location.hash = '#/cart'; } }
   else if (a === 'saveprofile') { S.profile = { name: $('#pname').value.trim(), phone: $('#pphone').value.trim(), area: $('#parea').value, address: $('#paddr').value.trim() }; save(); toast('تم الحفظ'); }
   else if (a === 'usecode') { S.promo = t.dataset.c; save(); toast('الكود اتحفظ — هيتطبق في السلة'); location.hash = '#/menu'; }
@@ -394,7 +394,7 @@ document.addEventListener('click', e => {
     if (name.length < 2) return toast('اكتب اسمك');
     if (!/^01[0-9]{9}$/.test(phone)) return toast('رقم الموبايل مش صح');
     S.bookings.unshift({ id: uid('BK'), at: nowISO(), date: window._bk.date, time: window._bk.time, guests: window._bk.guests, name, phone, notes: $('#bnotes').value.trim(), status: 'pending' });
-    save(); toast('تم إرسال الحجز ✅ هنأكدلك قريب'); route();
+    const bk = S.bookings[0]; save(); cloudPushBooking(bk); toast('تم إرسال الحجز ✅ هنأكدلك قريب'); route();
   }
   else if (a === 'install') { if (window._installPrompt) { window._installPrompt.prompt(); window._installPrompt = null; } else toast('من متصفح الموبايل: مشاركة ← إضافة إلى الشاشة الرئيسية'); }
   else if (a === 'adminlogin') { adminLogin(); }
@@ -423,4 +423,6 @@ function boot() {
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); window._installPrompt = e; });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
   route();
+  cloudPull().then(ok => { if (ok) { paintShell(); route(); } });
+  startCloudWatch();
 }

@@ -8,7 +8,7 @@ function adminLogin() {
 }
 function adminStatus(id, st) {
   const o = S.orders.find(x => x.id === id); if (!o) return;
-  o.status = st; o.history.push({ s: st, at: nowISO() }); save(); renderAdmin(); toast('تم تحديث حالة الطلب #' + o.number);
+  o.status = st; o.history.push({ s: st, at: nowISO() }); save(); cloudPatchOrder(o.id,{status:st,history:o.history}); renderAdmin(); toast('تم تحديث حالة الطلب #' + o.number);
 }
 function todayKey(d) { return new Date(d).toISOString().slice(0, 10); }
 
@@ -108,7 +108,7 @@ function adminSaveItem(id) {
   const data = { name, desc: $('#idesc').value.trim(), price, cat: $('#icat').value, img: $('#iimg').value.trim() || 'assets/img/margherita.jpg', tags: $('#itag').value.trim() ? [$('#itag').value.trim()] : [] };
   if (id) { const it = itemById(id); Object.assign(it, data); }
   else S.items.push({ id: uid('n'), available: true, opts: OPT[data.cat] || [], ...data });
-  save(); $('#sheet').innerHTML = ''; renderAdmin(); toast('تم الحفظ');
+  save(); cloudPushState(); $('#sheet').innerHTML = ''; renderAdmin(); toast('تم الحفظ');
 }
 
 function adminBookings() {
@@ -138,7 +138,7 @@ function adminNewPromo() {
   const type = confirm('خصم بنسبة مئوية؟ (إلغاء = مبلغ ثابت)') ? 'percent' : 'fixed';
   const min = +prompt('الحد الأدنى للطلب') || 0;
   S.promos.push({ code: code.trim().toUpperCase(), type, value: val, min, desc: type === 'percent' ? `خصم ${val}%` : `خصم ${val} جنيه`, active: true });
-  save(); renderAdmin(); toast('تم إضافة الكود');
+  save(); cloudPushState(); renderAdmin(); toast('تم إضافة الكود');
 }
 
 function adminSettings() {
@@ -158,14 +158,14 @@ function adminSettings() {
     <button class="btn ghost" data-act="admExport">⬇ تصدير الطلبات CSV</button>
     <button class="btn ghost danger" data-act="admReset">🗑 إعادة ضبط بيانات الديمو</button></div></div>`;
 }
-function adminToggleSetting(k) { S.settings[k] = !S.settings[k]; save(); renderAdmin(); }
+function adminToggleSetting(k) { S.settings[k] = !S.settings[k]; save(); cloudPushState(); renderAdmin(); }
 function adminSaveSettings() {
   const st = S.settings;
   st.name = $('#sname').value.trim() || st.name; st.phone = $('#sphone').value.trim(); st.address = $('#saddr').value.trim();
   st.hoursFrom = $('#sfrom').value; st.hoursTo = $('#sto').value;
   st.deliveryFee = +$('#sfee').value || 0; st.minOrder = +$('#smin').value || 0; st.prepMinutes = +$('#sprep').value || 25;
   st.announcement = $('#sann').value; st.adminPass = $('#spass').value || st.adminPass;
-  save(); renderAdmin(); toast('تم حفظ الإعدادات');
+  save(); cloudPushState(); renderAdmin(); toast('تم حفظ الإعدادات');
 }
 function adminExport() {
   const rows = [['رقم', 'التاريخ', 'الاسم', 'الموبايل', 'النوع', 'الحالة', 'الإجمالي']];

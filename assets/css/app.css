@@ -198,3 +198,8 @@ html[data-theme="dark"] .chip{background:#1a2027;border-color:var(--line);color:
 html[data-theme="dark"] .chip.on{background:var(--g2);color:#fff}
 html[data-theme="dark"] .btn.ghost{background:#1a2027;color:var(--ink);border-color:var(--line)}
 html[data-theme="dark"] .cartbar{background:#1a2027;color:var(--ink)}
+html[data-theme="dark"] .price,html[data-theme="dark"] .logo,html[data-theme="dark"] h1,html[data-theme="dark"] h2,html[data-theme="dark"] h3,html[data-theme="dark"] b,html[data-theme="dark"] strong{color:var(--gold2)}
+html[data-theme="dark"] .price small,html[data-theme="dark"] .m,html[data-theme="dark"] small{color:var(--mut)}
+html[data-theme="dark"] .card .price,html[data-theme="dark"] .row .price{color:var(--gold)}
+html[data-theme="dark"] .btn.gold,html[data-theme="dark"] .btn.block.gold{color:#12211c}
+html[data-theme="dark"] .cat .ph,html[data-theme="dark"] .cat span{color:var(--ink)}

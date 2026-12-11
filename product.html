@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نظام إدارة المطاعم — عرض المنتج</title>
+<meta name="theme-color" content="#123a2c">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--g:#123a2c;--g2:#1c5441;--gold:#c9a15c;--cream:#faf7f0;--ink:#15211c;--mut:#7d7a70;--line:#ece5d7}
+*{box-sizing:border-box}body{margin:0;font-family:Tajawal,system-ui,sans-serif;background:var(--cream);color:var(--ink);line-height:1.7}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1040px;margin:auto;padding:0 20px}
+header{background:var(--g);color:#fff;padding:16px 0}
+header .wrap{display:flex;align-items:center;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px}
+.brand i{width:34px;height:34px;border-radius:11px;background:rgba(255,255,255,.14);color:var(--gold);display:grid;place-items:center;font-style:normal}
+.sp{flex:1}
+.btn{display:inline-block;background:var(--gold);color:#241a06;padding:11px 20px;border-radius:12px;font-weight:800;font-size:14px}
+.btn.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4)}
+.hero{padding:64px 0 40px;background:linear-gradient(160deg,#123a2c,#1c5441);color:#fff}
+.hero h1{font-size:38px;margin:0 0 12px;line-height:1.25}
+.hero p{font-size:17px;opacity:.9;max-width:620px;margin:0 0 24px}
+.hero .row{display:flex;gap:10px;flex-wrap:wrap}
+section{padding:46px 0}
+h2{font-size:26px;margin:0 0 6px}
+.sub{color:var(--mut);margin:0 0 24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px}
+.card h3{margin:0 0 6px;font-size:16px}
+.card p{margin:0;font-size:13.5px;color:var(--mut)}
+.card .i{font-size:22px;margin-bottom:8px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:20px}
+.stat{background:#fff;border-radius:14px;padding:14px;border:1px solid var(--line)}
+.stat b{display:block;font-size:22px;color:var(--g)}
+.stat span{font-size:12.5px;color:var(--mut)}
+.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.plan{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px}
+.plan.hi{border-color:var(--gold);box-shadow:0 10px 30px rgba(201,161,92,.18)}
+.plan h3{margin:0 0 4px}
+.plan .p{font-size:24px;font-weight:800;color:var(--g);margin:6px 0 12px}
+.plan ul{margin:0;padding:0 18px 0 0;font-size:13.5px;color:#3d4a43}
+.plan li{margin-bottom:6px}
+footer{background:var(--g);color:#d9d2c2;padding:26px 0;font-size:13px}
+@media(max-width:640px){.hero h1{font-size:27px}.hero{padding:44px 0 30px}section{padding:32px 0}h2{font-size:21px}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="brand"><i>ن</i>نظام المطاعم</div><span class="sp"></span>
+<a class="btn ghost" href="./">تجربة التطبيق</a></div></header>
+
+<div class="hero"><div class="wrap">
+  <h1>نظام طلبات وإدارة كامل للمطاعم</h1>
+  <p>تطبيق طلبات للعميل، لوحة إدارة للمطعم، وشاشة مطبخ — كلها مربوطة بقاعدة بيانات واحدة تشتغل على أي موبايل بدون تنزيل من المتاجر.</p>
+  <div class="row"><a class="btn" href="./">افتح تطبيق العميل</a><a class="btn ghost" href="admin/">دخول لوحة الإدارة</a></div>
+  <div class="stats">
+    <div class="stat"><b>4</b><span>أدوار مستخدمين</span></div>
+    <div class="stat"><b>0</b><span>تنزيل مطلوب</span></div>
+    <div class="stat"><b>عربي RTL</b><span>واجهة كاملة</span></div>
+    <div class="stat"><b>مباشر</b><span>تحديث الطلبات</span></div>
+  </div>
+</div></div>
+
+<section><div class="wrap">
+  <h2>كل اللي المطعم محتاجه</h2>
+  <p class="sub">من أول الطلب لحد الفاتورة والتقرير اليومي.</p>
+  <div class="grid">
+    <div class="card"><div class="i">🛒</div><h3>تطبيق طلبات للعميل</h3><p>منيو بالصور والأقسام، خيارات وإضافات لكل صنف، سلة، أكواد خصم، توصيل أو استلام، ومتابعة حالة الطلب لحظة بلحظة.</p></div>
+    <div class="card"><div class="i">🧾</div><h3>لوحة طلبات مباشرة</h3><p>كل طلب جديد يظهر فورًا مع بيانات العميل والعنوان، قبول أو رفض، وتغيير الحالة خطوة بخطوة.</p></div>
+    <div class="card"><div class="i">👨‍🍳</div><h3>شاشة مطبخ</h3><p>تذاكر كبيرة للمطبخ، الأصناف والإضافات والملاحظات، وتنبيه أحمر للطلبات المتأخرة.</p></div>
+    <div class="card"><div class="i">📖</div><h3>إدارة المنيو</h3><p>إضافة وتعديل الأصناف والأسعار والصور، إيقاف صنف مؤقتًا، وأقسام قابلة للتعديل.</p></div>
+    <div class="card"><div class="i">🎁</div><h3>عروض وأكواد خصم</h3><p>خصم بنسبة أو مبلغ ثابت أو توصيل مجاني، بحد أدنى للطلب وتشغيل أو إيقاف بضغطة.</p></div>
+    <div class="card"><div class="i">🍽️</div><h3>حجوزات الترابيزات</h3><p>حجز من التطبيق مع تأكيد من الإدارة، وQR لكل ترابيزة يفتح المنيو على رقمها.</p></div>
+    <div class="card"><div class="i">👥</div><h3>العملاء والتقارير</h3><p>سجل العملاء وقيمة طلباتهم، مبيعات اليوم، متوسط الفاتورة، والأصناف الأكثر طلبًا.</p></div>
+    <div class="card"><div class="i">🖨️</div><h3>فاتورة للطباعة</h3><p>فاتورة حرارية 80 مم جاهزة للطابعة، وتصدير كل الطلبات إلى ملف CSV.</p></div>
+    <div class="card"><div class="i">👤</div><h3>حسابات وصلاحيات</h3><p>مالك، مدير، كاشير، ومطبخ — كل دور يشوف اللي يخصه فقط، والقاعدة نفسها تمنع الباقي.</p></div>
+    <div class="card"><div class="i">🎬</div><h3>وضع الديمو</h3><p>بيانات تجريبية بضغطة لعرض النظام على أي مطعم بدون ما تتلخبط بياناتك الحقيقية.</p></div>
+  </div>
+</div></section>
+
+<section style="background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)"><div class="wrap">
+  <h2>جرّبه دلوقتي</h2>
+  <p class="sub">افتح التطبيق من الموبايل واطلب أوردر تجريبي، وشوفه بيوصل للوحة الإدارة.</p>
+  <div class="grid">
+    <div class="card"><h3>1. تطبيق العميل</h3><p>اطلب، تابع الطلب، احجز ترابيزة.</p><p style="margin-top:10px"><a class="btn" href="./">افتح المنيو</a></p></div>
+    <div class="card"><h3>2. لوحة الإدارة</h3><p>طلبات، منيو، تقارير، فريق.</p><p style="margin-top:10px"><a class="btn" href="admin/">دخول اللوحة</a></p></div>
+    <div class="card"><h3>3. شاشة المطبخ</h3><p>تذاكر الطلبات للطهاة.</p><p style="margin-top:10px"><a class="btn" href="admin/">شاشة المطبخ</a></p></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>مناسب لأي مطعم</h2>
+  <p class="sub">اسم المطعم، الشعار، الألوان، الهاتف، العنوان، مناطق التوصيل، رسوم التوصيل، المواعيد، والمنيو — كلها تتعدل من الإعدادات.</p>
+  <div class="plans">
+    <div class="plan"><h3>تشغيل سريع</h3><div class="p">جاهز اليوم</div><ul><li>موقع + لوحة إدارة + شاشة مطبخ</li><li>قاعدة بيانات سحابية مشتركة</li><li>تثبيت على الموبايل كتطبيق</li><li>دعم كامل للعربية</li></ul></div>
+    <div class="plan hi"><h3>جاهز للبيع</h3><div class="p">كل المميزات</div><ul><li>حسابات فريق بصلاحيات</li><li>فواتير وطباعة وتقارير</li><li>QR للترابيزات وعروض</li><li>وضع ديمو للعرض على العملاء</li></ul></div>
+  </div>
+</div></section>
+
+<footer><div class="wrap">نظام إدارة مطاعم — يعمل على الويب، عربي بالكامل، ويُثبَّت على الشاشة الرئيسية للموبايل.</div></footer>
+</body>
+</html>

@@ -330,7 +330,8 @@ function accountView() {
   <div style="display:grid;gap:8px;margin:16px 0">
     <a class="btn ghost" href="#/booking">🍽️ حجز ترابيزة</a>
     <a class="btn ghost" href="#/offers">🎁 العروض والكوبونات</a>
-    <a class="btn ghost" href="#/about">ℹ️ عن أفينو ومواعيد العمل</a>
+    <a class="btn ghost" href="#/about">ℹ️ عن المطعم ومواعيد العمل</a>
+    <a class="btn ghost" href="product.html">🚀 عن النظام (عرض المنتج)</a>
     <button class="btn ghost" data-act="install">📲 ثبّت التطبيق على موبايلك</button>
     <a class="btn ghost" href="#/admin" style="opacity:.55">🔐 لوحة التحكم</a>
   </div></div>`;

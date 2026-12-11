@@ -101,7 +101,6 @@ function adminOrders() {
     ${o.type === 'delivery' ? `<div class="m">📍 ${esc(o.customer.area)} — ${esc(o.customer.address)}<br>📞 ${esc(o.customer.phone)}</div>` : `<div class="m">🏬 استلام من الفرع • 📞 ${esc(o.customer.phone)}</div>`}
     ${o.customer.notes ? `<div class="m">📝 ${esc(o.customer.notes)}</div>` : ''}
     ${o.customer.sched && o.customer.sched !== 'asap' ? `<div class="m">⏰ مجدول بعد ${esc(o.customer.sched)} دقيقة</div>` : ''}
-    ${o.type === 'delivery' ? `<div class="m" style="display:flex;gap:6px;align-items:center;margin-top:6px"><span>🛵</span><input id="drv-${o.id}" value="${esc(o.driver || '')}" placeholder="اسم المندوب" style="padding:6px 8px;font-size:12.5px;flex:1"><button class="btn sm ghost" data-act="admDriver" data-id="${o.id}">حفظ</button></div>` : ''}
     ${o.sched && o.sched !== 'asap' ? `<div class="m">⏰ مجدول بعد ${esc(o.sched)} دقيقة</div>` : ''}
     ${o.type === 'delivery' ? `<div class="m" style="display:flex;gap:6px;align-items:center;margin-top:6px"><span>🛵 المندوب:</span><input id="drv-${o.id}" value="${esc(o.driver || '')}" placeholder="اسم المندوب" style="padding:6px 8px;font-size:12.5px"><button class="btn sm ghost" data-act="admDriver" data-id="${o.id}">حفظ</button></div>` : ''}
     <div class="h" style="margin-top:8px"><b style="font-size:15px">${fmt(o.total)}</b>${o.disc ? `<span class="m">خصم ${fmt(o.disc)}</span>` : ''}</div>

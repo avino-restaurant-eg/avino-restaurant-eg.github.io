@@ -422,6 +422,12 @@ document.addEventListener('click', e => {
   else if (a === 'adminTab') { adminTab = t.dataset.tab; renderAdmin(); }
   else if (a === 'admStatus') { adminStatus(id, t.dataset.s); }
   else if (a === 'admItem') { adminEditItem(id); }
+  else if (a === 'admDriver') {
+    const el = document.getElementById('drv-' + id), o = S.orders.find(x => x.id === id);
+    if (!el || !o) return;
+    o.driver = el.value.trim(); o.customer = o.customer || {}; o.customer.driver = o.driver;
+    save(); cloudPatchOrder(id, { customer: o.customer }); toast('تم حفظ المندوب');
+  }
   else if (a === 'admToggleItem') { const it = itemById(id); it.available = !it.available; save(); cloudPushState(); renderAdmin(); }
   else if (a === 'admSaveItem') { adminSaveItem(id); }
   else if (a === 'admNewItem') { adminEditItem(null); }

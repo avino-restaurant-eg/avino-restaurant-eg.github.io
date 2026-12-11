@@ -96,7 +96,7 @@ function adminOrders() {
       ${o.status === 'new' ? `<button class="btn sm" data-act="admStatus" data-id="${o.id}" data-s="accepted">✅ قبول</button><button class="btn sm danger" data-act="admStatus" data-id="${o.id}" data-s="cancelled">✖ رفض</button>` : ''}
       ${STATUS[o.status].next ? `<button class="btn sm gold" data-act="admStatus" data-id="${o.id}" data-s="${STATUS[o.status].next}">➡ ${STATUS[o.status].next === 'delivering' ? 'خرج للتوصيل' : STATUS[o.status].next === 'done' ? 'تم التسليم' : 'ابدأ التحضير'}</button>` : ''}
       ${['new', 'accepted'].includes(o.status) ? `<button class="btn sm ghost" data-act="admStatus" data-id="${o.id}" data-s="cancelled">إلغاء</button>` : ''}
-      <a class="btn sm ghost" href="tel:${esc(o.customer.phone)}">📞</a></div></div>`).join('') : `<div class="empty"><div class="e">🧾</div>مفيش طلبات في القسم ده</div>`}`;
+      <a class="btn sm ghost" href="tel:${esc(o.customer.phone)}">📞</a>${isOwner() ? `<button class="btn sm danger" data-act="admDeleteOrder" data-id="${o.id}">🗑</button>` : ''}</div></div>`).join('') : `<div class="empty"><div class="e">🧾</div>مفيش طلبات في القسم ده</div>`}`;
 }
 
 function adminMenu() {
@@ -174,7 +174,6 @@ function adminSettings() {
     <div class="two"><div class="field"><label>سعر التوصيل</label><input id="sfee" type="number" value="${st.deliveryFee}"></div><div class="field"><label>الحد الأدنى</label><input id="smin" type="number" value="${st.minOrder}"></div></div>
     <div class="field"><label>وقت التحضير (دقيقة)</label><input id="sprep" type="number" value="${st.prepMinutes}"></div>
     <div class="field"><label>شريط الإعلان</label><input id="sann" value="${esc(st.announcement)}"></div>
-    <div class="field"><label>كلمة مرور اللوحة</label><input id="spass" value="${esc(st.adminPass)}"></div>
     <button class="btn block gold" data-act="admSaveSettings">حفظ الإعدادات</button></div>
   <div class="chart"><h3>الأدوات</h3><div style="display:grid;gap:8px">
     <button class="btn ghost" data-act="admExport">⬇ تصدير الطلبات CSV</button>
@@ -186,7 +185,7 @@ function adminSaveSettings() {
   st.name = $('#sname').value.trim() || st.name; st.phone = $('#sphone').value.trim(); st.address = $('#saddr').value.trim();
   st.hoursFrom = $('#sfrom').value; st.hoursTo = $('#sto').value;
   st.deliveryFee = +$('#sfee').value || 0; st.minOrder = +$('#smin').value || 0; st.prepMinutes = +$('#sprep').value || 25;
-  st.announcement = $('#sann').value; st.adminPass = $('#spass').value || st.adminPass;
+  st.announcement = $('#sann').value;
   save(); cloudPushState(); renderAdmin(); toast('تم حفظ الإعدادات');
 }
 function adminExport() {

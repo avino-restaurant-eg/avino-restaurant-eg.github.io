@@ -51,7 +51,7 @@ function setQty(idx, d) {
 function paintShell() {
   const st = S.settings;
   $('#topbar').innerHTML = `<div class="top"><div class="bar">
-    <a class="logo" href="#/"><i>A</i>أفينو</a>
+    <a class="logo" href="#/"><i>${esc((S.settings.name||"مطعم")[0])}</i>${esc(S.settings.name||"مطعم")}</a>
     <span class="spacer"></span>
     <span class="pill ${st.open ? '' : 'off'}"><i></i>${st.open ? 'مفتوح' : 'مغلق'}</span>
     <a class="iconbtn" href="#/cart">🛒${cartCount() ? `<span class="badge">${cartCount()}</span>` : ''}</a>

@@ -402,7 +402,7 @@ document.addEventListener('click', e => {
   else if (a === 'adminTab') { adminTab = t.dataset.tab; renderAdmin(); }
   else if (a === 'admStatus') { adminStatus(id, t.dataset.s); }
   else if (a === 'admItem') { adminEditItem(id); }
-  else if (a === 'admToggleItem') { const it = itemById(id); it.available = !it.available; save(); renderAdmin(); }
+  else if (a === 'admToggleItem') { const it = itemById(id); it.available = !it.available; save(); cloudPushState(); renderAdmin(); }
   else if (a === 'admSaveItem') { adminSaveItem(id); }
   else if (a === 'admNewItem') { adminEditItem(null); }
   else if (a === 'admBooking') { const b = S.bookings.find(x => x.id === id); if (b) { b.status = t.dataset.s; save(); renderAdmin(); } }

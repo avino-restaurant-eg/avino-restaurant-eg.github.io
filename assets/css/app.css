@@ -203,3 +203,6 @@ html[data-theme="dark"] .price small,html[data-theme="dark"] .m,html[data-theme=
 html[data-theme="dark"] .card .price,html[data-theme="dark"] .row .price{color:var(--gold)}
 html[data-theme="dark"] .btn.gold,html[data-theme="dark"] .btn.block.gold{color:#12211c}
 html[data-theme="dark"] .cat .ph,html[data-theme="dark"] .cat span{color:var(--ink)}
+/* keep checkout totals clear of the bottom nav */
+#app .wrap:has(#ttot){padding-bottom:96px}
+@media (max-width:430px){body{padding-bottom:86px}}

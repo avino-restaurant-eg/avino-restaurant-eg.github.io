@@ -72,7 +72,7 @@ function route() {
   paintShell();
   const app = $('#app');
   if (view === 'admin') { renderAdmin(); return; }
-  const map = { '': homeView, menu: menuView, cart: cartView, checkout: checkoutView, track: trackView, orders: ordersView, account: accountView, booking: bookingView, offers: offersView, about: aboutView };
+  const map = { '': homeView, item: itemView, menu: menuView, cart: cartView, checkout: checkoutView, track: trackView, orders: ordersView, account: accountView, booking: bookingView, offers: offersView, about: aboutView };
   (map[view] || homeView)(a);
   window.scrollTo(0, 0);
 }

@@ -28,7 +28,10 @@ async function cloudPushState() {
 
 function mergeOrders(remote) {
   const byId = {};
-  S.orders.forEach(o => byId[o.id] = o);
+  const remoteIds = new Set(remote.map(r => r.id));
+  const fresh = Date.now() - 15 * 60 * 1000;
+  // drop local-only orders older than 15 min: the cloud is the source of truth for orders
+  S.orders.filter(o => remoteIds.has(o.id) || new Date(o.at).getTime() > fresh).forEach(o => byId[o.id] = o);
   remote.forEach(r => {
     const o = { ...r, at: r.at || new Date().toISOString() };
     const local = byId[o.id];

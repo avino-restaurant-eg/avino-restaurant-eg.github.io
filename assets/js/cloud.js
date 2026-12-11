@@ -44,7 +44,11 @@ const staffUpdate = (id, role, active) => rpc('staff_update', { p_token: staffTo
 
 /* customer side */
 async function cloudPushOrder(o) {
-  try { await sb('orders', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify([o]) }); }
+  // only columns that exist on the orders table; anything else makes PostgREST reject the whole row
+  const row = { id: o.id, number: o.number, at: o.at, type: o.type, items: o.items, sub: o.sub, disc: o.disc,
+    fee: o.fee, total: o.total, promo: o.promo, customer: o.customer, pay: o.pay, status: o.status,
+    history: o.history, rating: o.rating, review: o.review };
+  try { await sb('orders', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify([row]) }); }
   catch (e) { console.warn('push order', e.message); }
 }
 async function trackOrder(token) {
@@ -60,7 +64,9 @@ async function cloudPushBooking(b) {
 
 /* staff side */
 async function cloudPatchOrder(id, patch) {
-  try { await sb('orders?id=eq.' + encodeURIComponent(id), { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(patch) }); }
+  const clean = {};
+  for (const k of ['status', 'history', 'customer', 'rating', 'review', 'pay']) if (patch[k] !== undefined) clean[k] = patch[k];
+  try { await sb('orders?id=eq.' + encodeURIComponent(id), { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(clean) }); }
   catch (e) { console.warn('patch order', e.message); }
 }
 async function cloudDeleteOrder(id) {

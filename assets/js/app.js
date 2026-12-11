@@ -265,8 +265,17 @@ function placeOrder() {
 }
 
 /* track */
+let _trackTimer = null;
 function trackView(id) {
+  if (_trackTimer) { clearInterval(_trackTimer); _trackTimer = null; }
   const o = S.orders.find(x => x.id === id); if (!o) return ordersView();
+  _trackTimer = setInterval(async () => {
+    if (!location.hash.startsWith('#/track/')) { clearInterval(_trackTimer); _trackTimer = null; return; }
+    const before = (S.orders.find(x => x.id === id) || {}).status;
+    const ok = await cloudPull();
+    const after = (S.orders.find(x => x.id === id) || {}).status;
+    if (ok && after && after !== before) { trackView(id); paintShell(); }
+  }, 15000);
   const flow = o.type === 'pickup' ? ['new', 'accepted', 'preparing', 'done'] : ['new', 'accepted', 'preparing', 'delivering', 'done'];
   const labels = { new: 'تم استلام الطلب', accepted: 'المطعم قبِل الطلب', preparing: 'جاري التحضير', delivering: 'في الطريق إليك', done: 'تم التسليم' };
   const idx = flow.indexOf(o.status);

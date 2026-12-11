@@ -53,7 +53,7 @@ function paintShell() {
   if (DEMO_LOCAL && !document.getElementById('demobar')) { const d = document.createElement('div'); d.id = 'demobar'; d.innerHTML = demoBar; document.body.prepend(d); }
   const st = S.settings;
   $('#topbar').innerHTML = `<div class="top"><div class="bar">
-    <a class="logo" href="#/"><i>${esc((S.settings.name||"مطعم")[0])}</i>${esc(S.settings.name||"مطعم")}</a>
+    <a class="logo" href="#/">${S.settings.logo ? `<img class="logopic" src="${S.settings.logo}" alt="">` : `<i>${esc((S.settings.name||"مطعم")[0])}</i>`}${esc(S.settings.name||"مطعم")}</a>
     <span class="spacer"></span>
     <span class="pill ${st.open ? '' : 'off'}"><i></i>${st.open ? 'مفتوح' : 'مغلق'}</span>
     <a class="iconbtn" href="#/cart">🛒${cartCount() ? `<span class="badge">${cartCount()}</span>` : ''}</a>
@@ -442,6 +442,7 @@ document.addEventListener('click', e => {
   else if (a === 'admPromo') { const p = S.promos.find(x => x.code === id); if (p) { p.active = !p.active; save(); renderAdmin(); } }
   else if (a === 'admNewPromo') { adminNewPromo(); }
   else if (a === 'admSetting') { adminToggleSetting(t.dataset.k); }
+  else if (a === 'admLogoClear') { S.settings.logo = ''; save(); cloudPushState(); renderAdmin(); }
   else if (a === 'admSaveSettings') { adminSaveSettings(); }
   else if (a === 'adminFilter') { window._adminFilter = t.dataset.f; renderAdmin(); }
   else if (a === 'admExport') { adminExport(); }
@@ -449,12 +450,31 @@ document.addEventListener('click', e => {
   else if (a === 'closeSheet') { $('#sheet').innerHTML = ''; }
 });
 
+/* white-label: PWA name and icon follow the restaurant's settings */
+function applyBrand() {
+  try {
+    const st = S.settings || {};
+    const icons = st.logo
+      ? [{ src: st.logo, sizes: '192x192', type: 'image/png', purpose: 'any' }, { src: st.logo, sizes: '512x512', type: 'image/png', purpose: 'any' }]
+      : [{ src: 'assets/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+         { src: 'assets/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+         { src: 'assets/icons/icon-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }];
+    const mf = { name: (st.name || 'المطعم') + ' — اطلب أونلاين', short_name: st.name || 'المطعم',
+      description: st.tagline || '', lang: 'ar', dir: 'rtl', start_url: './', scope: './', display: 'standalone',
+      orientation: 'portrait', background_color: '#faf7f0', theme_color: '#123a2c', icons };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(mf)], { type: 'application/manifest+json' }));
+    const link = document.querySelector('link[rel=manifest]');
+    if (link && !link.dataset.dynamic) { link.dataset.dynamic = '1'; link.href = url; }
+  } catch (e) { }
+}
+
 /* boot */
 function boot() {
   window.addEventListener('hashchange', route);
   window.addEventListener('storage', () => { S = JSON.parse(localStorage.getItem(LS) || '{}').items ? JSON.parse(localStorage.getItem(LS)) : S; paintShell(); });
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); window._installPrompt = e; });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+  applyBrand();
   route();
   (staffToken() ? cloudPull() : cloudPullPublic()).then(ok => { if (ok) { paintShell(); route(); } });
   startCloudWatch();

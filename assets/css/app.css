@@ -14,6 +14,7 @@ img{display:block;max-width:100%}
 .top{position:relative;z-index:40;background:#faf7f0;border-bottom:1px solid var(--line)}
 .top .bar{display:flex;align-items:center;gap:8px;min-height:52px;padding:10px 14px;max-width:760px;margin:auto}
 .logo{display:flex;align-items:center;gap:8px;white-space:nowrap;flex:0 0 auto;font-weight:800;font-size:20px;letter-spacing:.5px;color:var(--g)}
+.logo .logopic{width:34px;height:34px;border-radius:11px;object-fit:cover;background:#fff}
 .logo i{width:34px;height:34px;border-radius:11px;background:var(--g);color:var(--gold);display:grid;place-items:center;font-style:normal;font-weight:800;font-size:17px}
 .logo b{color:var(--gold)}
 .pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:5px 10px;border-radius:20px;background:#eaf5ee;color:var(--ok);font-weight:700}

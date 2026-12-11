@@ -20,7 +20,7 @@ function adminLogout() { cloudLogout().then(() => { adminTab = 'dash'; renderAdm
 
 function loginScreen() {
   const app = $('#app'); $('#topbar').innerHTML = ''; $('#nav').innerHTML = ''; $('#cartbar').innerHTML = '';
-  app.innerHTML = `<div class="alogin"><div id="loginbox"><h1>لوحة إدارة المطعم</h1><p>جارٍ التحقق…</p></div></div>`;
+  app.innerHTML = `<div class="alogin"><div id="loginbox"><h1>لوحة إدارة ${esc(S.settings.name || 'المطعم')}</h1><p>جارٍ التحقق…</p></div></div>`;
   staffExists().then(exists => {
     const box = $('#loginbox'); if (!box) return;
     box.innerHTML = exists
@@ -48,7 +48,7 @@ function renderAdmin() {
   const role = staffRole();
   const tabs = all.filter(t => t[2].includes(role)).map(t => [t[0], t[1]]);
   if (!tabs.find(t => t[0] === adminTab)) adminTab = tabs[0][0];
-  $('#topbar').innerHTML = `<div class="atop"><a class="logo" href="#/admin"><i>A</i>أفينو — إدارة</a><span class="spacer"></span>
+  $('#topbar').innerHTML = `<div class="atop"><a class="logo" href="#/admin">${S.settings.logo ? `<img class="logopic" src="${S.settings.logo}" alt="">` : `<i>${esc((S.settings.name || 'م')[0])}</i>`}${esc(S.settings.name || 'المطعم')} — إدارة</a><span class="spacer"></span>
     <span class="pill ${S.settings.open ? '' : 'off'}" style="background:rgba(255,255,255,.15);color:#fff"><i></i>${S.settings.open ? 'مفتوح' : 'مغلق'}</span>
     <span style="font-size:11.5px;opacity:.85">${esc((staffSession() || {}).name || '')} · ${esc(roleLabel(role))}</span>
     <a class="iconbtn" href="#/" title="الموقع">🌐</a><button class="iconbtn" data-act="adminout">⏻</button></div>
@@ -180,6 +180,12 @@ function adminSettings() {
   return `<div class="switch"><span>المطعم ${st.open ? 'مفتوح' : 'مغلق'} للطلبات</span><div class="sw ${st.open ? 'on' : ''}" data-act="admSetting" data-k="open"></div></div>
   <div class="chart"><h3>بيانات المطعم</h3>
     <div class="field"><label>اسم المطعم</label><input id="sname" value="${esc(st.name)}"></div>
+    <div class="field"><label>شعار المطعم</label>
+      <div style="display:flex;gap:8px;align-items:center">
+        <div style="width:52px;height:52px;border-radius:12px;background:#f2eee2;display:flex;align-items:center;justify-content:center;overflow:hidden">${st.logo ? `<img src="${st.logo}" style="width:100%;height:100%;object-fit:cover">` : `<b style="color:#123a2c">${esc((st.name || 'م')[0])}</b>`}</div>
+        <input type="file" id="slogo" accept="image/*" style="font-size:12px;flex:1">
+        ${st.logo ? '<button class="btn sm ghost" data-act="admLogoClear">مسح</button>' : ''}
+      </div></div>
     <div class="field"><label>الموبايل</label><input id="sphone" value="${esc(st.phone)}"></div>
     <div class="field"><label>العنوان</label><input id="saddr" value="${esc(st.address)}"></div>
     <div class="two"><div class="field"><label>من</label><input id="sfrom" value="${esc(st.hoursFrom)}"></div><div class="field"><label>إلى</label><input id="sto" value="${esc(st.hoursTo)}"></div></div>
@@ -202,6 +208,23 @@ function adminSaveSettings() {
   st.hoursFrom = $('#sfrom').value; st.hoursTo = $('#sto').value;
   st.deliveryFee = +$('#sfee').value || 0; st.minOrder = +$('#smin').value || 0; st.prepMinutes = +$('#sprep').value || 25;
   st.announcement = $('#sann').value;
+  const f = $('#slogo') && $('#slogo').files && $('#slogo').files[0];
+  if (f) {
+    const rd = new FileReader();
+    rd.onload = () => {
+      const im = new Image();
+      im.onload = () => {
+        const c = document.createElement('canvas'); c.width = c.height = 192;
+        const x = c.getContext('2d'); const side = Math.min(im.width, im.height);
+        x.drawImage(im, (im.width - side) / 2, (im.height - side) / 2, side, side, 0, 0, 192, 192);
+        st.logo = c.toDataURL('image/png');
+        save(); cloudPushState(); renderAdmin(); toast('تم حفظ الشعار والإعدادات');
+      };
+      im.src = rd.result;
+    };
+    rd.readAsDataURL(f);
+    return;
+  }
   save(); cloudPushState(); renderAdmin(); toast('تم حفظ الإعدادات');
 }
 function adminExport() {
@@ -283,7 +306,7 @@ function printReceipt(id) {
   td:last-child{text-align:left;white-space:nowrap}.sm{font-size:10px;color:#444}
   .tot{display:flex;justify-content:space-between;font-size:12px;padding:2px 0}.grand{font-size:15px;font-weight:800;border-top:1px solid #000;margin-top:4px;padding-top:4px}
   .f{text-align:center;font-size:10px;margin-top:8px}@media print{@page{margin:0}}</style></head><body>
-  <h1>${esc(st.name)}</h1><div class="c">${esc(st.address)}<br>${esc(st.phone)}</div>
+  ${st.logo ? `<div style="text-align:center"><img src="${st.logo}" style="width:48px;height:48px;object-fit:cover;border-radius:8px"></div>` : ''}<h1>${esc(st.name)}</h1><div class="c">${esc(st.address)}<br>${esc(st.phone)}</div>
   <div style="display:flex;justify-content:space-between;font-size:11px"><span>طلب #${o.number}</span><span>${new Date(o.at).toLocaleString('ar-EG')}</span></div>
   <div style="font-size:11px">${o.type === 'delivery' ? 'توصيل' : o.type === 'pickup' ? 'استلام' : 'طاولة'}${o.table ? ' — طاولة ' + esc(o.table) : ''}${o.customer && o.customer.name ? ' — ' + esc(o.customer.name) : ''}</div>
   ${o.type === 'delivery' && o.customer ? `<div class="sm">${esc(o.customer.area || '')} ${esc(o.customer.address || '')}<br>${esc(o.customer.phone || '')}</div>` : ''}

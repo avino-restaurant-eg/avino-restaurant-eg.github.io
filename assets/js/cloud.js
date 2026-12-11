@@ -48,7 +48,7 @@ async function cloudPushOrder(o) {
   const row = { id: o.id, number: o.number, at: o.at, type: o.type, items: o.items, sub: o.sub, disc: o.disc,
     fee: o.fee, total: o.total, promo: o.promo, customer: o.customer, pay: o.pay, status: o.status,
     history: o.history, rating: o.rating, review: o.review };
-  try { await sb('orders', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify([row]) }); }
+  try { await sb('orders', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify([row]) }); }
   catch (e) { console.warn('push order', e.message); }
 }
 async function trackOrder(token) {
@@ -58,7 +58,7 @@ async function rateOrderCloud(token, rating, review) {
   try { return await rpc('rate_order', { t: token, p_rating: rating, p_review: review || '' }); } catch (e) { return null; }
 }
 async function cloudPushBooking(b) {
-  try { await sb('bookings', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify([b]) }); }
+  try { await sb('bookings', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify([b]) }); }
   catch (e) { console.warn('push booking', e.message); }
 }
 

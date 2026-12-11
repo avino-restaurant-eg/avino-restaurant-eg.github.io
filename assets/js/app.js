@@ -250,7 +250,7 @@ function placeOrder() {
   const t = cartTotals(), type = window._checkoutType ? window._checkoutType() : 'delivery';
   const name = $('#cname').value.trim(), phone = $('#cphone').value.trim();
   const area = $('#carea') ? $('#carea').value : '', addr = $('#caddr') ? $('#caddr').value.trim() : '';
-  const notes = $('#cnotes').value.trim(), pay = $('#cpay').value;
+  const notes = $('#cnotes').value.trim(), pay = $('#cpay').value, sched = ($('#csched') || {}).value || 'asap';
   if (name.length < 2) return toast('اكتب اسمك من فضلك');
   if (!/^01[0-9]{9}$/.test(phone)) return toast('رقم الموبايل مش صح (11 رقم يبدأ بـ 01)');
   if (type === 'delivery' && addr.length < 5) return toast('اكتب العنوان بالتفصيل');
@@ -259,7 +259,7 @@ function placeOrder() {
     id: uid('ORD'), number: S.seq++, at: nowISO(), type, token: randHex(16), driver: '', table: window._table || '',
     items: S.cart.map(c => ({ id: c.id, name: c.name, price: c.price, qty: c.qty, opts: c.opts, note: c.note })),
     sub: t.sub, disc: t.disc, fee, total: t.sub - t.disc + fee, promo: S.promo || '',
-    customer: { name, phone, area, address: addr, notes }, pay,
+    customer: { name, phone, area, address: addr, notes, sched }, pay,
     status: 'new', history: [{ s: 'new', at: nowISO() }], rating: 0, review: ''
   };
   S.orders.unshift(order); S.profile = { ...S.profile, name, phone, area, address: addr };
@@ -290,7 +290,7 @@ function trackView(id) {
   <div class="wrap" style="padding-top:16px">
     <div style="display:flex;justify-content:space-between;align-items:center"><h1 style="font-size:20px;font-weight:800">طلب رقم #${o.number}</h1>
       <span class="badge-st ${STATUS[o.status].cls}">${STATUS[o.status].label}</span></div>
-    <p style="font-size:12.5px;color:#7d7a70;margin:4px 0 14px">${new Date(o.at).toLocaleString('ar-EG')} • ${o.type === 'delivery' ? 'توصيل' : 'استلام'}${o.sched && o.sched !== 'asap' ? ' • مجدول بعد ' + o.sched + ' دقيقة' : ''}${o.driver ? ' • المندوب: ' + esc(o.driver) : ''}</p>
+    <p style="font-size:12.5px;color:#7d7a70;margin:4px 0 14px">${new Date(o.at).toLocaleString('ar-EG')} • ${o.type === 'delivery' ? 'توصيل' : 'استلام'}${o.customer && o.customer.sched && o.customer.sched !== 'asap' ? ' • مجدول بعد ' + o.customer.sched + ' دقيقة' : ''}${o.driver ? ' • المندوب: ' + esc(o.driver) : ''}</p>
     ${o.status === 'cancelled' ? `<div class="sum" style="color:#d64545">تم إلغاء الطلب</div>` : `<div class="steps">${flow.map((s, i) => `<div class="step ${i < idx ? 'done' : ''} ${i === idx ? 'now' : ''}"><div class="dot">${i < idx ? '✓' : i + 1}</div><div><div class="t">${labels[s]}</div><div class="s">${i === idx ? 'الوقت المتوقع: ' + (S.settings.prepMinutes + (o.type === 'delivery' ? 15 : 0)) + ' دقيقة من الاستلام' : ''}</div></div></div>`).join('')}</div>`}
     <div class="sum"><div><span>الأصناف</span><span>${o.items.reduce((a, c) => a + c.qty, 0)}</span></div>
       ${o.items.map(i => `<div style="font-size:12.5px;color:#4a5a52"><span>${i.qty}× ${esc(i.name)}</span><span>${fmt(i.price * i.qty)}</span></div>`).join('')}

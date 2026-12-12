@@ -111,7 +111,7 @@ function adminOrders() {
     ${o.customer.sched && o.customer.sched !== 'asap' ? `<div class="m">⏰ مجدول بعد ${esc(o.customer.sched)} دقيقة</div>` : ''}
     ${o.sched && o.sched !== 'asap' ? `<div class="m">⏰ مجدول بعد ${esc(o.sched)} دقيقة</div>` : ''}
     ${o.type === 'delivery' ? `<div class="m" style="display:flex;gap:6px;align-items:center;margin-top:6px"><span>🛵 المندوب:</span><input id="drv-${o.id}" value="${esc(o.driver || '')}" placeholder="اسم المندوب" style="padding:6px 8px;font-size:12.5px"><button class="btn sm ghost" data-act="admDriver" data-id="${o.id}">حفظ</button></div>` : ''}
-    <div class="h" style="margin-top:8px"><b style="font-size:15px">${fmt(o.total)}</b>${o.disc ? `<span class="m">خصم ${fmt(o.disc)}</span>` : ''}</div>
+    <div class="h" style="margin-top:8px"><b style="font-size:15px">${fmt(o.total)}</b>${o.disc ? `<span class="m">خصم ${esc(o.coupon_code || o.promo || '')} ${fmt(o.disc)}</span>` : ''}${o.points_used ? `<span class="m">نقاط −${fmt(o.points_disc || 0)}</span>` : ''}</div>
     <div class="acts">
       ${o.status === 'new' ? `<button class="btn sm" data-act="admStatus" data-id="${o.id}" data-s="accepted">✅ قبول</button><button class="btn sm danger" data-act="admStatus" data-id="${o.id}" data-s="cancelled">✖ رفض</button>` : ''}
       ${STATUS[o.status].next ? `<button class="btn sm gold" data-act="admStatus" data-id="${o.id}" data-s="${STATUS[o.status].next}">➡ ${STATUS[o.status].next === 'delivering' ? 'خرج للتوصيل' : STATUS[o.status].next === 'done' ? 'تم التسليم' : 'ابدأ التحضير'}</button>` : ''}
@@ -500,7 +500,8 @@ function printReceipt(id) {
   ${o.type === 'delivery' && o.customer ? `<div class="sm">${esc(o.customer.area || '')} ${esc(o.customer.address || '')}<br>${esc(o.customer.phone || '')}</div>` : ''}
   <table>${rows}</table>
   <div class="tot"><span>المجموع</span><span>${fmt(o.sub)}</span></div>
-  ${o.disc ? `<div class="tot"><span>خصم</span><span>-${fmt(o.disc)}</span></div>` : ''}
+  ${o.disc ? `<div class="tot"><span>خصم ${esc(o.coupon_code || o.promo || '')}</span><span>-${fmt(o.disc)}</span></div>` : ''}
+  ${o.points_used ? `<div class="tot"><span>نقاط ولاء (${o.points_used})</span><span>-${fmt(o.points_disc || 0)}</span></div>` : ''}
   ${o.fee ? `<div class="tot"><span>التوصيل</span><span>${fmt(o.fee)}</span></div>` : ''}
   <div class="tot grand"><span>الإجمالي</span><span>${fmt(o.total)}</span></div>
   <div class="f">شكراً لطلبك من ${esc(st.name)}<br>${esc(st.tagline || '')}</div>

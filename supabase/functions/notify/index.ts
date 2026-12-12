@@ -58,25 +58,38 @@ function statusMessage(status: string, order: any) {
 async function sendAll(subs: any[], payload: Record<string, unknown>) {
   let sent = 0, failed = 0;
   const gone: string[] = [];
+  const errs: Record<string, number> = {};
+  const bump = (k: string) => { errs[k] = (errs[k] || 0) + 1; };
   const chunks: any[][] = [];
   for (let i = 0; i < subs.length; i += 25) chunks.push(subs.slice(i, i + 25));
   for (const chunk of chunks) {
     await Promise.all(chunk.map(async (s) => {
       const sub = { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } };
-      try {
-        await webpush.sendNotification(sub, JSON.stringify({ ...payload, sub_id: s.id }), { TTL: 3600, urgency: 'high' });
-        sent++;
-      } catch (e: any) {
-        failed++;
-        const code = e?.statusCode;
-        if (code === 404 || code === 410) gone.push(s.id);
+      const body = JSON.stringify({ ...payload, sub_id: s.id });
+      let last: any = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          await webpush.sendNotification(sub, body, { TTL: 3600, urgency: 'high' });
+          sent++;
+          return;
+        } catch (e: any) {
+          last = e;
+          const code = e?.statusCode;
+          // 4xx other than 429 is final: the subscription itself is the problem
+          if (code && code < 500 && code !== 429) break;
+          await new Promise((r) => setTimeout(r, 400));
+        }
       }
+      failed++;
+      const code = last?.statusCode;
+      bump(code ? String(code) : 'neterr');
+      if (code === 404 || code === 410) gone.push(s.id);
     }));
   }
   if (gone.length) {
     try { await rest('push_subs?id=in.(' + gone.join(',') + ')', { method: 'PATCH', body: JSON.stringify({ active: false }) }); } catch (_e) { /* best effort */ }
   }
-  return { sent, failed, cleaned: gone.length };
+  return { sent, failed, cleaned: gone.length, errors: Object.entries(errs).map(([k, v]) => k + ':' + v).join(',') };
 }
 
 async function logRow(row: Record<string, unknown>) {
@@ -105,7 +118,7 @@ Deno.serve(async (req) => {
       const msg = statusMessage(body.status, order);
       const payload = { title: msg.title, body: msg.body, kind: 'status', order_id: order.id, tag: 'order-' + order.id, url: './#/track/' + encodeURIComponent(order.id) };
       const res = await sendAll(subs, payload);
-      await logRow({ kind: 'status', title: msg.title, body: msg.body, order_id: order.id, status: body.status, targeted: subs.length, sent: res.sent, failed: res.failed });
+      await logRow({ kind: 'status', title: msg.title, body: msg.body, order_id: order.id, status: body.status, targeted: subs.length, sent: res.sent, failed: res.failed, errors: res.errors });
       return json({ ok: true, targeted: subs.length, ...res });
     }
 
@@ -118,7 +131,7 @@ Deno.serve(async (req) => {
       const subs = (await rest('push_subs?select=id,endpoint,p256dh,auth&active=eq.true')) || [];
       const payload = { title, body: text, kind: 'promo', tag: 'promo-' + Date.now(), url: './' };
       const res = await sendAll(subs, payload);
-      await logRow({ kind: 'promo', title, body: text, staff: who.email || who.name || '', targeted: subs.length, sent: res.sent, failed: res.failed });
+      await logRow({ kind: 'promo', title, body: text, staff: who.email || who.name || '', targeted: subs.length, sent: res.sent, failed: res.failed, errors: res.errors });
       return json({ ok: true, targeted: subs.length, ...res });
     }
 

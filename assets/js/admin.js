@@ -40,6 +40,8 @@ function loginScreen() {
 }
 
 function renderAdmin() {
+  /* an async admin action can finish after the user has left the dashboard */
+  if (!location.hash.startsWith('#/admin')) return;
   document.body.classList.add('admin');
   $('#cartbar').innerHTML = ''; $('#nav').innerHTML = '';
   if (!isAdmin()) { loginScreen(); return; }

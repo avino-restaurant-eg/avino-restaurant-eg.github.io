@@ -262,6 +262,6 @@ const loyaltyRulesSave = j => rpc('loyalty_rules_save', { p_token: staffToken(),
 
 async function cloudPullExtras() {
   await Promise.all([cloudPullInventory(), cloudPullCoupons(), cloudPullLoyaltyRules()]);
-  cloudRefreshMe();
+  await cloudRefreshMe();
   return true;
 }

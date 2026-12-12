@@ -377,6 +377,18 @@ async function placeOrder() {
     return;
   }
   S.orders.unshift(order);
+  /* رقم الطلب والإجمالي النهائي من السيرفر (المتصفح مش اللي بيحددهم) */
+  try {
+    const rem = await trackOrder(order.token);
+    if (rem) {
+      if (rem.number != null) order.number = rem.number;
+      if (rem.total != null) order.total = +rem.total;
+      if (rem.disc != null) order.disc = +rem.disc;
+      if (rem.points_used != null) order.points_used = +rem.points_used;
+      if (rem.points_disc != null) order.points_disc = +rem.points_disc;
+      if (rem.items) order.items = rem.items;
+    }
+  } catch (e) { }
   S.profile = { ...S.profile, name, phone, area: area || S.profile.area || '', address: addr || S.profile.address || '' };
   S.cart = []; S.promo = ''; S.promoMsg = ''; S.usePoints = false; window._ckEdit = undefined;
   rememberToken(order.token);

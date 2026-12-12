@@ -199,6 +199,9 @@ declare
   max_pts int;
   have int;
 begin
+  /* رقم الطلب: من عداد واحد على السيرفر، مش من المتصفح */
+  update avino_counters set value = value + 1 where id = 1 returning value into new.number;
+
   v_phone := coalesce(new.customer->>'phone','');
   cfg := coalesce((select data from avino_config where id = 1), '{}'::jsonb);
 
@@ -309,6 +312,7 @@ begin
 
   /* a cancelled order gives back what it took */
   if new.status = 'cancelled' and old.status <> 'cancelled' then
+    perform avino_release_coupon(new.id);
     if coalesce(new.points_used, 0) > 0 and v_phone <> '' then
       update customers cu set points = cu.points + new.points_used,
                               points_used = greatest(cu.points_used - new.points_used, 0)
@@ -334,6 +338,67 @@ end $$;
 drop trigger if exists avino_order_points_trg on public.orders;
 create trigger avino_order_points_trg before update of status on public.orders
 for each row execute function public.avino_order_points();
+
+/* ============================================================
+   8b) order numbers + releasing coupons and loyalty when an order goes away
+   ============================================================ */
+create table if not exists public.avino_counters (
+  id int primary key,
+  value int not null default 1000
+);
+insert into public.avino_counters(id, value)
+select 1, greatest(coalesce((select max(number) from public.orders), 1000), 1000)
+on conflict (id) do nothing;
+update public.avino_counters
+   set value = greatest(value, coalesce((select max(number) from public.orders), 1000))
+ where id = 1;
+alter table public.avino_counters enable row level security;
+
+/* give a coupon redemption back to its code */
+create or replace function public.avino_release_coupon(p_order_id text)
+returns void language plpgsql security definer set search_path = public as $$
+declare c text;
+begin
+  delete from coupon_uses where order_id = p_order_id returning code into c;
+  if c is not null then
+    update coupons set used = greatest(used - 1, 0) where code = c;
+  end if;
+end $$;
+
+/* deleting an order undoes what it added: coupon usage, customer counters, points */
+create or replace function public.avino_order_deleted()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare cfg jsonb; earn numeric; p int; v_phone text;
+begin
+  perform avino_release_coupon(old.id);
+  v_phone := coalesce(old.customer->>'phone','');
+  if v_phone <> '' then
+    cfg  := coalesce((select data from avino_config where id = 1), '{}'::jsonb);
+    earn := greatest(coalesce((cfg->>'earn_per')::numeric, 10), 1);
+    p := case when coalesce(old.points_awarded, false) then floor(coalesce(old.total,0) / earn) else 0 end;
+    update customers cu
+       set orders_count = greatest(cu.orders_count - 1, 0),
+           spend = greatest(cu.spend - coalesce(old.total,0), 0),
+           points = greatest(cu.points - p + coalesce(old.points_used,0), 0),
+           points_used = greatest(cu.points_used - coalesce(old.points_used,0), 0),
+           points_earned = greatest(cu.points_earned - p, 0)
+     where cu.phone = v_phone;
+  end if;
+  return old;
+end $$;
+
+drop trigger if exists avino_order_deleted_trg on public.orders;
+create trigger avino_order_deleted_trg after delete on public.orders
+for each row execute function public.avino_order_deleted();
+
+/* order tracking for the customer's device (also returns the server's own numbers) */
+create or replace function public.track_order(t text)
+returns json language sql security definer set search_path = public as $$
+  select json_build_object('id',id,'number',number,'at',at,'type',type,'items',items,'sub',sub,'disc',disc,
+    'fee',fee,'total',total,'promo',promo,'coupon_code',coupon_code,'points_used',points_used,
+    'points_disc',points_disc,'status',status,'history',history,'driver',driver,'rating',rating)
+  from orders where track_token = t;
+$$;
 
 /* ============================================================
    9) staff RPCs (owner / manager), verified by staff session token
@@ -484,6 +549,7 @@ grant execute on function public.inventory_admin(text) to anon, authenticated;
 grant execute on function public.inventory_set(text, text, int, boolean) to anon, authenticated;
 grant execute on function public.customers_admin(text) to anon, authenticated;
 grant execute on function public.loyalty_rules_save(text, jsonb) to anon, authenticated;
+grant execute on function public.track_order(text) to anon, authenticated;
 
 /* ============================================================
    11) sanity output
@@ -496,5 +562,6 @@ select
        ('coupons_public','coupon_check','loyalty_rules','customer_me','coupons_admin','coupon_save',
         'coupon_toggle','coupon_delete','inventory_admin','inventory_set','customers_admin',
         'loyalty_rules_save','avino_order_created','avino_order_points')) as funcs,
-  (select count(*) from pg_trigger where tgname in ('avino_order_created_trg','avino_order_points_trg')) as triggers,
-  (select count(*) from coupons) as coupons;
+  (select count(*) from pg_trigger where tgname in ('avino_order_created_trg','avino_order_points_trg','avino_order_deleted_trg')) as triggers,
+  (select count(*) from coupons) as coupons,
+  (select value from avino_counters where id = 1) as order_counter;

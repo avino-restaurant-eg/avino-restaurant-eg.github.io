@@ -14,7 +14,7 @@ function defaults() {
     orders: [], bookings: [], favorites: [], cart: [],
     profile: { name: '', phone: '', area: '', address: '' }, seq: 1001,
     loyalty: { ok: false, points: 0, orders_count: 0, spend: 0 },
-    loyaltyCfg: { ...LOYALTY }, usePoints: false, promoMsg: ''
+    loyaltyCfg: { ...LOYALTY }, usePoints: false, promoMsg: '', promoPre: ''
   };
 }
 let S = (() => {
@@ -26,6 +26,7 @@ let S = (() => {
       if (!r.loyaltyCfg) r.loyaltyCfg = { ...LOYALTY };
       if (r.usePoints === undefined) r.usePoints = false;
       if (r.promoMsg === undefined) r.promoMsg = '';
+      if (r.promoPre === undefined) r.promoPre = '';
       return r;
     }
   } catch (e) { }
@@ -258,6 +259,7 @@ async function applyCoupon() {
     const r = await couponCheck(code, cartSubtotal());
     if (!r || !r.ok) { S.promo = ''; S.promoMsg = (r && r.error) || 'كود غير صحيح'; save(); route(); return; }
     S.promo = r.code;
+    S.promoPre = '';
     S.promoMsg = '✓ ' + (r.free_delivery ? 'توصيل مجاني' : 'خصم ' + fmt(r.disc)) + (r.note ? ' — ' + r.note : '');
     save(); toast('تم تطبيق ' + r.code); route();
   } catch (e) {
@@ -277,8 +279,8 @@ function cartView() {
     <div class="info"><h3>${esc(c.name)}</h3><p>${esc((c.opts || []).join(' • ') || 'بدون إضافات')}${c.note ? ' • ' + esc(c.note) : ''}</p>
     <div style="display:flex;align-items:center;justify-content:space-between;margin-top:6px"><div class="qty"><button data-act="cq" data-i="${i}" data-d="-1">−</button><span>${c.qty}</span><button data-act="cq" data-i="${i}" data-d="1">+</button></div><b class="price">${fmt(c.price * c.qty)}</b></div></div></div>`).join('')}</div>
   <div class="wrap">
-    <div class="field" style="display:flex;gap:8px"><input id="promo" placeholder="كود الخصم" value="${esc(S.promo || '')}" ${p ? 'disabled' : ''}><button class="btn sm ${p ? 'ghost' : ''}" data-act="${p ? 'clearpromo' : 'applycoupon'}">${p ? 'إلغاء' : 'تطبيق'}</button></div>
-    ${S.promoMsg ? `<p class="pmsg ${p ? 'ok' : 'bad'}">${esc(S.promoMsg)}</p>` : ''}
+    <div class="field" style="display:flex;gap:8px"><input id="promo" placeholder="كود الخصم" value="${esc(S.promo || S.promoPre || '')}" ${p ? 'disabled' : ''}><button class="btn sm ${p ? 'ghost' : ''}" data-act="${p ? 'clearpromo' : 'applycoupon'}">${p ? 'إلغاء' : 'تطبيق'}</button></div>
+    ${S.promoMsg ? `<p class="pmsg ${p ? 'ok' : 'bad'}">${esc(S.promoMsg)}</p>` : (!p && S.promoPre ? `<p class="pmsg ok">🎁 كود الترحيب ${esc(S.promoPre)} جاهز — دوس تطبيق عشان ينزل خصمه.</p>` : '')}
     ${canPoints ? `<div class="loyaltyrow"><div><b>عندك ${S.loyalty.points} نقطة ولاء</b><span>كل ${cfg.min_redeem} نقطة = ${fmt(cfg.min_redeem * cfg.point_value)} خصم، بحد أقصى ${cfg.max_pct}% من الطلب</span></div><div class="sw ${S.usePoints ? 'on' : ''}" role="switch" tabindex="0" aria-checked="${S.usePoints ? 'true' : 'false'}" aria-label="استخدام نقاط الولاء" data-act="togglepoints"></div></div>` : ''}
     <div class="sum"><div><span>المجموع</span><span>${fmt(t.sub)}</span></div>
       ${t.disc ? `<div style="color:#d64545"><span>خصم ${esc(S.promo || '')}</span><span>-${fmt(t.disc)}</span></div>` : ''}
@@ -540,7 +542,7 @@ document.addEventListener('click', e => {
   else if (a === 'cat') { activeCat = id; menuView(id); paintShell(); }
   else if (a === 'cq') { setQty(+t.dataset.i, +t.dataset.d); }
   else if (a === 'applycoupon') { applyCoupon(); }
-  else if (a === 'clearpromo') { S.promo = ''; S.promoMsg = ''; save(); route(); }
+  else if (a === 'clearpromo') { S.promo = ''; S.promoPre = ''; S.promoMsg = ''; save(); route(); }
   else if (a === 'togglepoints') { S.usePoints = !S.usePoints; save(); route(); }
   else if (a === 'ckEdit') { window._ckEdit = !window._ckEdit; route(); }
   else if (a === 'checkout') { location.hash = '#/checkout'; }

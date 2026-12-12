@@ -268,3 +268,29 @@ html[data-theme="dark"] .plogrow{border-color:var(--line)}
 .dlt.new{background:#fdf1e0;color:#a86a10}
 html[data-theme="dark"] .savedcard,html[data-theme="dark"] .loyaltyrow{background:#1a2027;border-color:var(--line)}
 html[data-theme="dark"] .barrow .br-t{background:#2a323a}
+
+/* welcome card: first open (greeting + first-order offer + notification opt-in) */
+.wmask{position:fixed;inset:0;background:rgba(10,20,16,.55);z-index:72;display:flex;align-items:flex-end;justify-content:center;animation:wfade .18s ease}
+@keyframes wfade{from{opacity:0}to{opacity:1}}
+.wcard{position:relative;background:#fff;width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:20px 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -12px 44px rgba(10,20,16,.28);animation:up .24s ease;max-height:92vh;overflow:auto}
+.wx{position:absolute;top:10px;left:10px;width:34px;height:34px;border-radius:50%;background:#f6f1e6;color:#5c5a52;font-size:14px;display:grid;place-items:center;line-height:1}
+.wtop{text-align:center;padding:4px 26px 14px}
+.wlogo{width:52px;height:52px;border-radius:17px;background:var(--g);color:var(--gold);display:grid;place-items:center;font-size:23px;font-weight:800;margin:0 auto 10px}
+.wtop h2{font-size:19px;font-weight:800;line-height:1.4}
+.wtop p{font-size:12.5px;color:var(--mut);margin-top:5px;line-height:1.7}
+.woffer{background:linear-gradient(135deg,#123a2c,#1c5441);color:#fff;border-radius:16px;padding:14px 12px;text-align:center;margin-bottom:10px}
+.wo-h{font-size:11.5px;color:var(--gold2);font-weight:700}
+.wo-v{font-size:24px;font-weight:800;margin:3px 0 2px}
+.wo-d{font-size:11.5px;opacity:.88;line-height:1.6}
+.wcode{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;flex-wrap:wrap}
+.wcode b{font-size:15px;letter-spacing:2px;background:rgba(255,255,255,.12);border:1px dashed rgba(230,207,161,.75);border-radius:10px;padding:6px 14px;direction:ltr;font-weight:800}
+.wnotif{display:flex;align-items:center;gap:10px;background:#f6f1e6;border-radius:14px;padding:11px 12px;margin-bottom:12px}
+.wnotif .wn-t{flex:1;min-width:0}
+.wnotif .wn-t b{display:block;font-size:13px;margin-bottom:2px}
+.wnotif .wn-t span{font-size:11.5px;color:var(--mut);line-height:1.65;display:block}
+.wnotif .btn{flex:0 0 auto}
+.wfoot{display:grid;gap:8px}
+.wfoot .btn{padding:13px 18px}
+html[data-theme="dark"] .wcard{background:#1a2027;color:var(--ink)}
+html[data-theme="dark"] .wx{background:#2a323a;color:var(--ink)}
+html[data-theme="dark"] .wnotif{background:#222a32}

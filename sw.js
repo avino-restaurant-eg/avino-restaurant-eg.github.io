@@ -1,4 +1,4 @@
-const C = 'avino-v7';
+const C = 'avino-v8';
 const SB = { url: 'https://yrcfbswlwjgupshfnetk.supabase.co', key: 'sb_publishable_Vzm4nkM0lu_Gft23D1CnAw_LSqW9cPR' };
 const ASSETS = ['./', 'index.html', 'assets/css/app.css', 'assets/js/data.js', 'assets/js/cloud.js', 'assets/js/push.js', 'assets/js/app.js', 'assets/js/admin.js', 'manifest.webmanifest'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
@@ -36,7 +36,11 @@ self.addEventListener('push', e => {
     body: d.body || '', dir: 'rtl', lang: 'ar', icon: 'assets/icons/icon-192.png', badge: 'assets/icons/icon-192.png',
     tag: d.tag || undefined, renotify: !!d.tag, data: { url: d.url || './' }, vibrate: [90, 50, 90]
   };
-  e.waitUntil(Promise.all([self.registration.showNotification(title, opts), logReceipt(d), tellClients(d)]));
+  e.waitUntil((async () => {
+    const side = [logReceipt(d), tellClients(d)];            // delivery record first: it must run even if the OS refuses to draw the notification
+    try { await self.registration.showNotification(title, opts); } catch (err) { }
+    await Promise.all(side);
+  })());
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();

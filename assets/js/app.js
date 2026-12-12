@@ -272,6 +272,7 @@ function placeOrder() {
   };
   S.orders.unshift(order); S.profile = { ...S.profile, name, phone, area, address: addr };
   S.cart = []; S.promo = ''; save(); cloudPushOrder(order);
+  if (typeof pushBindOrder === 'function') pushBindOrder(order.token);
   location.hash = '#/track/' + order.id;
   toast('تم إرسال طلبك ✅');
 }
@@ -308,7 +309,9 @@ function trackView(id) {
     <div style="display:flex;gap:8px;margin:14px 0"><a class="btn ghost" style="flex:1" href="tel:${esc(S.settings.phone)}">📞 اتصل بالمطعم</a>
       ${canCancel ? `<button class="btn danger" style="flex:1" data-act="cancel" data-id="${o.id}">إلغاء الطلب</button>` : `<a class="btn" style="flex:1" href="#/menu">اطلب تاني</a>`}</div>
     ${o.status === 'done' && !o.rating ? `<div class="sum" style="text-align:center"><b>قيّم تجربتك</b><div class="stars">${[1, 2, 3, 4, 5].map(n => `<i data-act="rate" data-id="${o.id}" data-n="${n}">★</i>`).join('')}</div><p style="font-size:12px;color:#7d7a70">اضغط على النجوم للتقييم</p></div>` : o.rating ? `<div class="sum" style="text-align:center"><div class="rate">${'★'.repeat(o.rating)}${'☆'.repeat(5 - o.rating)}</div><p style="font-size:12px;color:#7d7a70">شكراً لتقييمك!</p></div>` : ''}
+    <div id="pushcard"></div>
   </div>`;
+  if (typeof mountPushCard === 'function') mountPushCard(o.token);
 }
 
 /* orders */
@@ -342,9 +345,11 @@ function accountView() {
     <a class="btn ghost" href="#/offers">🎁 العروض والكوبونات</a>
     <a class="btn ghost" href="#/about">ℹ️ عن المطعم ومواعيد العمل</a>
     <a class="btn ghost" href="product.html">🚀 عن النظام (عرض المنتج)</a>
+    <div id="pushrow"></div>
     <button class="btn ghost" data-act="install">📲 ثبّت التطبيق على موبايلك</button>
     <a class="btn ghost" href="#/admin" style="opacity:.55">🔐 لوحة التحكم</a>
   </div></div>`;
+  if (typeof mountAccountPush === 'function') mountAccountPush();
 }
 
 /* booking */
@@ -421,6 +426,10 @@ document.addEventListener('click', e => {
     const bk = S.bookings[0]; save(); cloudPushBooking(bk); toast('تم إرسال الحجز ✅ هنأكدلك قريب'); route();
   }
   else if (a === 'install') { if (window._installPrompt) { window._installPrompt.prompt(); window._installPrompt = null; } else toast('من متصفح الموبايل: مشاركة ← إضافة إلى الشاشة الرئيسية'); }
+  else if (a === 'pushEnable') { pushEnable(t.dataset.token || '').then(ok => { if (ok) toast('تم تفعيل الإشعارات ✅'); route(); }); }
+  else if (a === 'pushLater') { pushSavePrefs({ snooze: Date.now() + 3 * 86400000 }); const pc = document.getElementById('pushcard'); if (pc) pc.innerHTML = ''; }
+  else if (a === 'pushOn') { pushEnable('').then(ok => { if (ok) toast('تم تفعيل الإشعارات ✅'); route(); }); }
+  else if (a === 'pushOff') { pushDisable().then(() => { toast('تم إيقاف الإشعارات'); route(); }); }
   else if (a === 'adminlogin') { adminLogin(); }
   else if (a === 'adminout') { adminLogout(); }
   else if (a === 'adminsetup') { adminSetup(); }
@@ -428,6 +437,12 @@ document.addEventListener('click', e => {
   else if (a === 'admStaffRole') { admStaffRole(id, t.value); }
   else if (a === 'admStaffToggle') { admStaffToggle(id, t.dataset.active === 'true'); }
   else if (a === 'adminTab') { adminTab = t.dataset.tab; renderAdmin(); }
+  else if (a === 'admPrint') { printReceipt(id); }
+  else if (a === 'admDemo') { loadDemo(); }
+  else if (a === 'admDemoClear') { clearDemo(); }
+  else if (a === 'admPushPreset') { const pr = PUSH_PRESETS[+t.dataset.i]; if (pr) { const ti = document.getElementById('ptitle'), bi = document.getElementById('pbody'); if (ti && bi) { ti.value = pr[0]; bi.value = pr[1]; if (ti.oninput) ti.oninput(); } } }
+  else if (a === 'admPushSend') { admPushConfirm(); }
+  else if (a === 'admPushGo') { admPushGo(); }
   else if (a === 'admStatus') { adminStatus(id, t.dataset.s); }
   else if (a === 'admItem') { adminEditItem(id); }
   else if (a === 'admDel' || a === 'admDeleteOrder') {

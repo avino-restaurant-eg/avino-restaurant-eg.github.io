@@ -44,7 +44,7 @@ function renderAdmin() {
   $('#cartbar').innerHTML = ''; $('#nav').innerHTML = '';
   if (!isAdmin()) { loginScreen(); return; }
   const app = $('#app');
-  const all = [['dash', '📊 الرئيسية', ['owner', 'manager']], ['orders', '🧾 الطلبات', ['owner', 'manager', 'cashier', 'kitchen']], ['kitchen', '👨‍🍳 المطبخ', ['owner', 'manager', 'kitchen']], ['menu', '📖 المنيو', ['owner', 'manager']], ['bookings', '🍽️ الحجوزات', ['owner', 'manager', 'cashier']], ['customers', '👥 العملاء', ['owner', 'manager', 'cashier']], ['promos', '🎁 العروض', ['owner', 'manager']], ['staff', '👤 الفريق', ['owner']], ['settings', '⚙️ الإعدادات', ['owner', 'manager']]];
+  const all = [['dash', '📊 الرئيسية', ['owner', 'manager']], ['orders', '🧾 الطلبات', ['owner', 'manager', 'cashier', 'kitchen']], ['kitchen', '👨‍🍳 المطبخ', ['owner', 'manager', 'kitchen']], ['menu', '📖 المنيو', ['owner', 'manager']], ['bookings', '🍽️ الحجوزات', ['owner', 'manager', 'cashier']], ['customers', '👥 العملاء', ['owner', 'manager', 'cashier']], ['promos', '🎁 العروض', ['owner', 'manager']], ['notifs', '🔔 الإشعارات', ['owner', 'manager']], ['staff', '👤 الفريق', ['owner']], ['settings', '⚙️ الإعدادات', ['owner', 'manager']]];
   const role = staffRole();
   const tabs = all.filter(t => t[2].includes(role)).map(t => [t[0], t[1]]);
   if (!tabs.find(t => t[0] === adminTab)) adminTab = tabs[0][0];
@@ -53,7 +53,7 @@ function renderAdmin() {
     <span style="font-size:11.5px;opacity:.85">${esc((staffSession() || {}).name || '')} · ${esc(roleLabel(role))}</span>
     <a class="iconbtn" href="#/" title="الموقع">🌐</a><button class="iconbtn" data-act="adminout">⏻</button></div>
     <div class="atabs">${tabs.map(([k, t]) => `<button class="atab ${adminTab === k ? 'on' : ''}" data-act="adminTab" data-tab="${k}">${t}</button>`).join('')}</div>`;
-  const v = { dash: adminDash, orders: adminOrders, kitchen: adminKitchen, menu: adminMenu, bookings: adminBookings, customers: adminCustomers, promos: adminPromos, staff: adminStaff, settings: adminSettings };
+  const v = { dash: adminDash, orders: adminOrders, kitchen: adminKitchen, menu: adminMenu, bookings: adminBookings, customers: adminCustomers, promos: adminPromos, notifs: adminNotifs, staff: adminStaff, settings: adminSettings };
   app.innerHTML = `<div class="apanel">${(v[adminTab] || adminDash)()}</div>`;
 }
 
@@ -255,6 +255,95 @@ function adminKitchen() {
         ${o.status === 'preparing' ? `<button class="btn" data-act="admStatus" data-id="${o.id}" data-s="${o.type === 'pickup' ? 'done' : 'delivering'}">${o.type === 'pickup' ? 'جاهز للاستلام' : 'خرج للتوصيل'}</button>` : ''}
       </div></div>`;
   }).join('')}`;
+}
+
+/* ---------- notifications: status pushes are automatic, promos are composed here ---------- */
+const PUSH_PRESETS = [
+  ['🔥 عرض الليلة', 'خصم 20% على البيتزا لحد 12 بالليل — استخدم كود NIGHT20 عند الطلب.'],
+  ['🎁 كومبو العيلة', 'كومبو العيلة بـ 450 ج.م بس: بيتزا كبيرة + 4 قطع دجاج + بطاطس + 2 مشروب.'],
+  ['🛵 توصيل مجاني', 'توصيل مجاني على كل الطلبات فوق 200 ج.م النهاردة — استخدم كود FREEDEL.'],
+  ['🕒 مفتوح لحد متأخر', 'أفينو مفتوح لحد 2 بعد منتصف الليل — اطلب دلوقتي وهنوصلك سخن.']
+];
+function pushPrev(title, body) {
+  return `<div class="pushprev"><div class="pp-h">🟢 ${esc(S.settings.name || 'أفينو')} · دلوقتي</div>
+    <div class="pp-t">${esc(title || 'عنوان الإشعار')}</div>
+    <div class="pp-b">${esc(body || 'نص الرسالة هيظهر هنا')}</div>
+    <div class="pp-a">اضغط للفتح</div></div>`;
+}
+function adminNotifs() {
+  setTimeout(() => {
+    const t = document.getElementById('ptitle'), b = document.getElementById('pbody');
+    if (t && b) {
+      const upd = () => { const pv = document.getElementById('pprev'); if (pv) pv.innerHTML = pushPrev(t.value, b.value); };
+      t.oninput = upd; b.oninput = upd; upd();
+    }
+    loadPushStats();
+  }, 40);
+  return `<div class="statgrid" style="padding:0 0 10px">
+    <div class="stat"><div class="k">عملاء مفعّلين الإشعارات</div><div class="v" id="psubs">—</div><div class="d">على موبايلهم</div></div>
+    <div class="stat"><div class="k">إشعارات اتبعتت</div><div class="v" id="psent">—</div><div class="d">آخر 7 أيام</div></div></div>
+  <div class="chart"><h3>إشعار عروض لكل العملاء</h3>
+    <p style="font-size:12.5px;color:#7d7a70;margin-bottom:10px">اكتب رسالة قصيرة وهتوصل لكل عميل مفعّل الإشعارات. راجعها قبل الإرسال، ومفيش رجوع بعد كده.</p>
+    <div class="chips" style="padding:0 0 10px">${PUSH_PRESETS.map((p, i) => `<button class="chip" data-act="admPushPreset" data-i="${i}">${esc(p[0])}</button>`).join('')}</div>
+    <div class="field"><label>العنوان</label><input id="ptitle" maxlength="60" value="${esc(S.settings.name || 'أفينو')}"></div>
+    <div class="field"><label>نص الرسالة</label><textarea id="pbody" rows="3" maxlength="200" placeholder="مثال: النهاردة خصم 20% على البيتزا لحد 12 بالليل 🍕"></textarea></div>
+    <div id="pprev">${pushPrev(S.settings.name || 'أفينو', '')}</div>
+    <button class="btn block gold" id="psendbtn" data-act="admPushSend">إرسال لكل المشتركين</button>
+    <p style="font-size:11.5px;color:#7d7a70;margin-top:8px">الإرسال بيمشي من السيرفر بمفتاح خاص مش موجود في الموقع، والعميل يقدر يوقف الإشعارات من حسابه في أي وقت.</p>
+  </div>
+  <div class="chart"><h3>إشعارات حالة الطلب</h3>
+    <p style="font-size:12.5px;color:#7d7a70;line-height:1.8">بتتبعت تلقائي من السيرفر للعميل صاحب الطلب لوحده، أول ما تغيّر حالة الطلب من تاب الطلبات أو شاشة المطبخ: اتقبل، في التحضير، خرج للتوصيل، وصل، أو اتلغى. كل إشعار بيحمل رقم الطلب، وإشعار جديد لنفس الطلب بيستبدل القديم عشان شاشة العميل متتكدسش.</p></div>
+  <div class="chart"><h3>سجل الإرسال</h3><div id="pushlog"><p style="font-size:13px;color:#7d7a70">جارٍ التحميل…</p></div></div>
+  <div class="chart"><h3>تأكيدات الاستلام</h3><div id="pushreceipts"><p style="font-size:13px;color:#7d7a70">جارٍ التحميل…</p></div></div>`;
+}
+async function loadPushStats() {
+  const r = await pushStats();
+  window._pushSubs = r.subs || 0;
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  set('psubs', window._pushSubs); set('psent', r.sent7 || 0);
+  const btn = document.getElementById('psendbtn');
+  if (btn) btn.textContent = `إرسال لكل المشتركين (${window._pushSubs})`;
+  const log = document.getElementById('pushlog');
+  if (log) {
+    const rows = r.log || [];
+    log.innerHTML = rows.length ? rows.map(x => `<div class="plogrow"><div><b>${esc(x.title || '—')}</b><span>${esc((x.body || '').slice(0, 60))}</span></div>
+      <div style="text-align:left;white-space:nowrap"><span class="pstate ${x.kind === 'promo' ? 'on' : ''}">${x.kind === 'promo' ? 'عروض' : 'حالة طلب'}</span><br><small>${new Date(x.at).toLocaleString('ar-EG')} · ${x.sent || 0}/${x.targeted || 0}</small></div></div>`).join('')
+      : '<p style="font-size:13px;color:#7d7a70">لسه مفيش إشعارات اتبعتت</p>';
+  }
+  const rc = document.getElementById('pushreceipts');
+  if (rc) {
+    const rs = r.receipts || [];
+    rc.innerHTML = rs.length ? rs.map(x => `<div style="font-size:12px;padding:5px 0;border-bottom:1px solid #f2eee5"><b>${esc(x.title || '')}</b> · <span style="color:#7d7a70">${new Date(x.at).toLocaleString('ar-EG')}</span></div>`).join('')
+      : '<p style="font-size:12.5px;color:#7d7a70">بتظهر هنا لما إشعار يوصل فعلاً على موبايل عميل.</p>';
+  }
+}
+function admPushConfirm() {
+  const title = ((document.getElementById('ptitle') || {}).value || '').trim();
+  const body = ((document.getElementById('pbody') || {}).value || '').trim();
+  if (body.length < 3) return toast('اكتب نص الرسالة الأول');
+  if (!(window._pushSubs > 0)) return toast('مفيش عملاء مفعّلين الإشعارات لسه');
+  window._pushDraft = { title: title || 'أفينو', body };
+  $('#sheet').innerHTML = `<div class="mask"><div class="sheet"><div class="grab"></div>
+    <div class="hd"><h3>تأكيد إرسال الإشعار</h3><button class="iconbtn" data-act="closeSheet">✕</button></div>
+    <div class="bd">${pushPrev(window._pushDraft.title, window._pushDraft.body)}
+      <p style="font-size:13px;color:#7d7a70;margin:10px 0;line-height:1.8">هيوصل دلوقتي لـ <b>${window._pushSubs}</b> عميل مفعّل الإشعارات. مش هيتبعت لحد تاني، ومفيش رجوع بعد الإرسال.</p>
+      <button class="btn block gold" data-act="admPushGo">إرسال دلوقتي</button>
+      <button class="btn block ghost" data-act="closeSheet" style="margin-top:8px">إلغاء</button></div></div></div>`;
+}
+async function admPushGo() {
+  const d = window._pushDraft || {}; if (!d.body) return;
+  const btn = document.querySelector('[data-act="admPushGo"]');
+  if (btn) { btn.disabled = true; btn.textContent = 'جارٍ الإرسال…'; }
+  try {
+    const r = await pushSendBroadcast(d.title, d.body);
+    $('#sheet').innerHTML = '';
+    toast(`تم إرسال الإشعار لـ ${r.sent || 0} عميل${r.failed ? ' — فشل ' + r.failed : ''}`);
+    const bi = document.getElementById('pbody'); if (bi) bi.value = '';
+    loadPushStats();
+  } catch (e) {
+    if (btn) { btn.disabled = false; btn.textContent = 'إرسال دلوقتي'; }
+    toast('مش قادر أبعت: ' + (e.message || 'خطأ'));
+  }
 }
 
 /* staff */

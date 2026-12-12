@@ -206,3 +206,29 @@ html[data-theme="dark"] .cat .ph,html[data-theme="dark"] .cat span{color:var(--i
 /* keep checkout totals clear of the bottom nav */
 #app .wrap:has(#ttot){padding-bottom:96px}
 @media (max-width:430px){body{padding-bottom:86px}}
+
+/* ---- push notifications ---- */
+.pushcard{display:flex;gap:10px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-right:4px solid var(--gold);border-radius:16px;padding:12px;margin:14px 0 6px;box-shadow:var(--sh)}
+.pushcard .pc-ic{font-size:20px;line-height:1.2}
+.pushcard .pc-t{flex:1;min-width:0}
+.pushcard .pc-t b{display:block;font-size:14px;margin-bottom:3px}
+.pushcard .pc-t span{font-size:12px;color:var(--mut);line-height:1.65}
+.pushcard .pc-a{display:flex;flex-direction:column;gap:6px}
+.pushnote{font-size:12.5px;color:var(--mut);background:#f6f1e6;border-radius:14px;padding:10px 12px;margin:14px 0 6px;line-height:1.7}
+.pushnote.ok{background:#eaf5ee;color:#2c6b48}
+.pushrow{display:flex;justify-content:space-between;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:11px 12px;margin:8px 0}
+.pushrow b{display:block;font-size:13.5px;margin-bottom:2px}
+.pushrow span{font-size:11.5px;color:var(--mut)}
+.pstate{font-size:11px;font-weight:700;color:var(--mut);background:#f2eee5;border-radius:20px;padding:3px 8px;white-space:nowrap}
+.pstate.on{color:#2c6b48;background:#e4f2ea}
+.pushprev{background:linear-gradient(135deg,#1b2a23,#123a2c);color:#fff;border-radius:16px;padding:12px 14px;margin:10px 0;direction:rtl}
+.pushprev .pp-h{display:flex;align-items:center;gap:6px;font-size:11px;opacity:.85;margin-bottom:7px}
+.pushprev .pp-t{font-size:14px;font-weight:800;margin-bottom:3px;color:#fff}
+.pushprev .pp-b{font-size:12.5px;line-height:1.75;opacity:.94;white-space:pre-wrap}
+.pushprev .pp-a{font-size:11px;opacity:.72;margin-top:7px}
+.plogrow{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #f2eee5;font-size:12.5px}
+.plogrow b{display:block;font-size:13px;margin-bottom:1px}
+.plogrow span{color:var(--mut)}
+html[data-theme="dark"] .pushcard,html[data-theme="dark"] .pushrow{background:#1a2027;border-color:var(--line)}
+html[data-theme="dark"] .pushnote{background:#1a2027;color:var(--mut)}
+html[data-theme="dark"] .plogrow{border-color:var(--line)}

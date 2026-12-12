@@ -44,7 +44,7 @@ function renderAdmin() {
   $('#cartbar').innerHTML = ''; $('#nav').innerHTML = '';
   if (!isAdmin()) { loginScreen(); return; }
   const app = $('#app');
-  const all = [['dash', '📊 الرئيسية', ['owner', 'manager']], ['orders', '🧾 الطلبات', ['owner', 'manager', 'cashier', 'kitchen']], ['kitchen', '👨‍🍳 المطبخ', ['owner', 'manager', 'kitchen']], ['menu', '📖 المنيو', ['owner', 'manager']], ['bookings', '🍽️ الحجوزات', ['owner', 'manager', 'cashier']], ['customers', '👥 العملاء', ['owner', 'manager', 'cashier']], ['promos', '🎁 العروض', ['owner', 'manager']], ['notifs', '🔔 الإشعارات', ['owner', 'manager']], ['staff', '👤 الفريق', ['owner']], ['settings', '⚙️ الإعدادات', ['owner', 'manager']]];
+  const all = [['dash', '📊 الرئيسية', ['owner', 'manager']], ['orders', '🧾 الطلبات', ['owner', 'manager', 'cashier', 'kitchen']], ['kitchen', '👨‍🍳 المطبخ', ['owner', 'manager', 'kitchen']], ['reports', '📈 التقارير', ['owner', 'manager']], ['menu', '📖 المنيو', ['owner', 'manager']], ['inventory', '📦 المخزون', ['owner', 'manager', 'kitchen']], ['bookings', '🍽️ الحجوزات', ['owner', 'manager', 'cashier']], ['customers', '👥 العملاء', ['owner', 'manager', 'cashier']], ['promos', '🎁 العروض', ['owner', 'manager']], ['notifs', '🔔 الإشعارات', ['owner', 'manager']], ['staff', '👤 الفريق', ['owner']], ['settings', '⚙️ الإعدادات', ['owner', 'manager']]];
   const role = staffRole();
   const tabs = all.filter(t => t[2].includes(role)).map(t => [t[0], t[1]]);
   if (!tabs.find(t => t[0] === adminTab)) adminTab = tabs[0][0];
@@ -53,7 +53,7 @@ function renderAdmin() {
     <span style="font-size:11.5px;opacity:.85">${esc((staffSession() || {}).name || '')} · ${esc(roleLabel(role))}</span>
     <a class="iconbtn" href="#/" title="الموقع">🌐</a><button class="iconbtn" data-act="adminout">⏻</button></div>
     <div class="atabs">${tabs.map(([k, t]) => `<button class="atab ${adminTab === k ? 'on' : ''}" data-act="adminTab" data-tab="${k}">${t}</button>`).join('')}</div>`;
-  const v = { dash: adminDash, orders: adminOrders, kitchen: adminKitchen, menu: adminMenu, bookings: adminBookings, customers: adminCustomers, promos: adminPromos, notifs: adminNotifs, staff: adminStaff, settings: adminSettings };
+  const v = { dash: adminDash, orders: adminOrders, kitchen: adminKitchen, reports: adminReports, menu: adminMenu, inventory: adminInventory, bookings: adminBookings, customers: adminCustomers, promos: adminPromos, notifs: adminNotifs, staff: adminStaff, settings: adminSettings };
   app.innerHTML = `<div class="apanel">${(v[adminTab] || adminDash)()}</div>`;
 }
 
@@ -88,6 +88,12 @@ function adminDash() {
     <div class="stat"><div class="k">تقييم العملاء</div><div class="v">${ratings.length ? (ratings.reduce((a, o) => a + o.rating, 0) / ratings.length).toFixed(1) : '—'} ★</div><div class="d">${ratings.length} تقييم</div></div></div>
   <div class="chart"><h3>مبيعات آخر 7 أيام</h3><div class="bars">${days.map(d => `<div class="bar" style="height:${Math.round(d.total / max * 85) + 6}px" title="${fmt(d.total)}"><span>${d.label}</span></div>`).join('')}</div><div style="height:16px"></div></div>
   <div class="chart"><h3>الأصناف الأكثر طلباً</h3>${top.length ? top.map(([n, c]) => `<div style="display:flex;justify-content:space-between;font-size:13px;padding:5px 0;border-bottom:1px solid #f2eee5"><span>${esc(n)}</span><b>${c}</b></div>`).join('') : '<p style="font-size:13px;color:#7d7a70">لسه مفيش طلبات</p>'}</div>
+  ${(function () {
+      const low = S.items.filter(i => stockState(i.id) === 'out' || stockState(i.id) === 'low');
+      if (!low.length) return '';
+      return `<div class="chart"><h3>تنبيهات المخزون ⚠️</h3>${low.map(i => `<div style="display:flex;justify-content:space-between;font-size:13px;padding:5px 0;border-bottom:1px solid #f2eee5"><span>${esc(i.name)}</span><b style="color:${stockState(i.id) === 'out' ? '#d64545' : '#c07a13'}">${stockState(i.id) === 'out' ? 'نفد' : 'باقي ' + invOf(i.id).qty}</b></div>`).join('')}
+        <button class="btn sm ghost" style="margin-top:10px" data-act="adminTab" data-tab="inventory">افتح المخزون</button></div>`;
+    })()}
   <div class="chart"><h3>آخر الطلبات</h3>${S.orders.slice(0, 5).map(o => `<div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:6px 0;border-bottom:1px solid #f2eee5"><span>#${o.number} • ${esc(o.customer.name)}</span><span class="badge-st ${STATUS[o.status].cls}">${STATUS[o.status].label}</span><b>${fmt(o.total)}</b></div>`).join('') || '<p style="font-size:13px;color:#7d7a70">مفيش طلبات لسه</p>'}</div>`;
 }
 
@@ -116,8 +122,10 @@ function adminMenu() {
   ${S.categories.map(c => `<div class="chart"><h3>${esc(c.name)}</h3>
     ${S.items.filter(i => i.cat === c.id).map(i => `<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #f2eee5">
       <img src="${i.img}" style="width:46px;height:38px;border-radius:8px;object-fit:cover">
-      <div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:700">${esc(i.name)}</div><div style="font-size:11px;color:#7d7a70">${fmt(i.price)} ${i.available ? '' : '• غير متوفر'}</div></div>
-      <button class="btn sm ghost" data-act="admToggleItem" data-id="${i.id}">${i.available ? 'إيقاف' : 'تشغيل'}</button>
+      <div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:700">${esc(i.name)}</div><div style="font-size:11px;color:#7d7a70">${fmt(i.price)} ${i.available ? '' : '• مخفي من المنيو'}</div></div>
+      <span class="chip-mini ${stockState(i.id) === 'out' ? 'bad' : stockState(i.id) === 'low' ? 'warn' : 'ok'}">${stockState(i.id) === 'out' ? 'نفد' : stockState(i.id) === 'low' ? 'باقي ' + invOf(i.id).qty : 'متوفر'}</span>
+      <button class="btn sm ${stockState(i.id) === 'out' ? 'gold' : 'danger'}" data-act="admInvOut" data-id="${i.id}" data-out="${stockState(i.id) === 'out' ? 'false' : 'true'}">${stockState(i.id) === 'out' ? 'رجّعه' : 'نفد'}</button>
+      <button class="btn sm ghost" data-act="admToggleItem" data-id="${i.id}">${i.available ? 'إخفاء' : 'إظهار'}</button>
       <button class="btn sm" data-act="admItem" data-id="${i.id}">تعديل</button></div>`).join('')}</div>`).join('')}`;
 }
 
@@ -153,26 +161,115 @@ function adminBookings() {
     <div class="acts">${b.status === 'pending' ? `<button class="btn sm" data-act="admBooking" data-id="${b.id}" data-s="confirmed">✅ تأكيد</button><button class="btn sm danger" data-act="admBooking" data-id="${b.id}" data-s="cancelled">رفض</button>` : ''}<a class="btn sm ghost" href="tel:${esc(b.phone)}">📞 اتصل</a></div></div>`).join('') : `<div class="empty"><div class="e">🍽️</div>مفيش حجوزات</div>`;
 }
 
+/* ---------- customers: saved details + loyalty, from the database ---------- */
+let CUSTOMERS = null;
+async function loadCustomers(force) {
+  if (CUSTOMERS && !force) return CUSTOMERS;
+  try { const r = await customersAdmin(); CUSTOMERS = Array.isArray(r) ? r : []; } catch (e) { CUSTOMERS = null; }
+  return CUSTOMERS;
+}
 function adminCustomers() {
-  const map = {};
-  S.orders.forEach(o => { const k = o.customer.phone; map[k] = map[k] || { name: o.customer.name, phone: k, count: 0, total: 0, last: o.at }; map[k].count++; map[k].total += o.total; if (o.at > map[k].last) map[k].last = o.at; });
-  const list = Object.values(map).sort((a, b) => b.total - a.total);
-  return list.length ? `<table class="tbl"><tr><th>العميل</th><th>الطلبات</th><th>الإجمالي</th><th>آخر طلب</th></tr>
-    ${list.map(c => `<tr><td><b>${esc(c.name)}</b><br><span style="color:#7d7a70;font-size:11.5px">${esc(c.phone)}</span></td><td>${c.count}</td><td>${fmt(c.total)}</td><td>${new Date(c.last).toLocaleDateString('ar-EG')}</td></tr>`).join('')}</table>` : `<div class="empty"><div class="e">👥</div>مفيش عملاء لسه</div>`;
+  setTimeout(async () => {
+    const list = await loadCustomers(true);
+    const el = document.getElementById('custlist'); if (!el) return;
+    if (!list) {
+      /* offline fallback: derive from the orders we have */
+      const map = {};
+      S.orders.forEach(o => { const k = (o.customer || {}).phone || '—'; map[k] = map[k] || { name: (o.customer || {}).name, phone: k, orders_count: 0, spend: 0, points: 0, last_at: o.at }; map[k].orders_count++; map[k].spend += (+o.total || 0); if (o.at > map[k].last_at) map[k].last_at = o.at; });
+      el.innerHTML = renderCustomerRows(Object.values(map).sort((a, b) => b.spend - a.spend));
+      return;
+    }
+    el.innerHTML = renderCustomerRows(list);
+  }, 40);
+  return `<div class="statgrid" style="padding:0 0 10px">
+    <div class="stat"><div class="k">عملاء مسجلين</div><div class="v" id="cnum">—</div><div class="d">بموبايلهم وطلباتهم</div></div>
+    <div class="stat"><div class="k">نقاط ولاء متاحة</div><div class="v" id="cpts">—</div><div class="d">عند العملاء دلوقتي</div></div></div>
+  <div class="chart"><h3>العملاء</h3><p style="font-size:12px;color:#7d7a70;margin-bottom:10px">بيانات كل عميل محفوظة على السيرفر: الاسم والموبايل والعنوان ونقاط الولاء — فأول ما يطلب تاني مش بيكتب حاجة.</p>
+    <div id="custlist"><p style="font-size:13px;color:#7d7a70">جارٍ التحميل…</p></div></div>`;
+}
+function renderCustomerRows(list) {
+  const n = document.getElementById('cnum'), p = document.getElementById('cpts');
+  if (n) n.textContent = list.length;
+  if (p) p.textContent = list.reduce((a, c) => a + (+c.points || 0), 0);
+  return list.length ? `<table class="tbl"><tr><th>العميل</th><th>الطلبات</th><th>الإجمالي</th><th>نقاط</th><th>آخر طلب</th></tr>
+    ${list.map(c => `<tr><td><b>${esc(c.name || '—')}</b><br><span style="color:#7d7a70;font-size:11.5px">${esc(c.phone)}</span>${c.address ? `<br><span style="color:#9a948a;font-size:11px">${esc(c.area || '')} — ${esc(c.address)}</span>` : ''}</td><td>${c.orders_count || 0}</td><td>${fmt(c.spend || 0)}</td><td>${c.points || 0}</td><td>${c.last_at ? new Date(c.last_at).toLocaleDateString('ar-EG') : '—'}</td></tr>`).join('')}</table>`
+    : `<div class="empty"><div class="e">👥</div>مفيش عملاء لسه — أول طلب بيسجل العميل أوتوماتيك</div>`;
 }
 
-function adminPromos() {
-  return `<button class="btn sm gold" style="margin-bottom:12px" data-act="admNewPromo">+ كود خصم</button>
-  ${S.promos.map(p => `<div class="ocard"><div class="h"><div><b>${esc(p.code)}</b><div class="m">${esc(p.desc)} • الحد الأدنى ${fmt(p.min)}</div></div>
-    <button class="btn sm ${p.active === false ? 'ghost' : ''}" data-act="admPromo" data-id="${esc(p.code)}">${p.active === false ? 'معطّل' : 'نشط'}</button></div></div>`).join('')}`;
+/* ---------- coupons: codes live in the database, the discount is re-priced server-side ---------- */
+let COUPONS = null;
+async function loadCoupons(force) {
+  if (COUPONS && !force) return COUPONS;
+  try { const r = await couponsAdmin(); COUPONS = Array.isArray(r) ? r : []; } catch (e) { COUPONS = null; }
+  return COUPONS;
 }
-function adminNewPromo() {
-  const code = prompt('كود الخصم (بالعربي أو الإنجليزي)'); if (!code) return;
-  const val = +prompt('قيمة الخصم (نسبة % أو مبلغ ج.م)') || 0;
-  const type = confirm('خصم بنسبة مئوية؟ (إلغاء = مبلغ ثابت)') ? 'percent' : 'fixed';
-  const min = +prompt('الحد الأدنى للطلب') || 0;
-  S.promos.push({ code: code.trim().toUpperCase(), type, value: val, min, desc: type === 'percent' ? `خصم ${val}%` : `خصم ${val} جنيه`, active: true });
-  save(); cloudPushState(); renderAdmin(); toast('تم إضافة الكود');
+function couponKindLabel(k) { return k === 'percent' ? 'نسبة %' : k === 'fixed' ? 'مبلغ ثابت' : 'توصيل مجاني'; }
+function adminPromos() {
+  setTimeout(async () => {
+    const list = await loadCoupons(true);
+    const el = document.getElementById('couponlist'); if (!el) return;
+    if (!list) { el.innerHTML = '<p style="font-size:13px;color:#d64545">مش قادر أجيب الأكواد من السيرفر — اتأكد من النت</p>'; return; }
+    const today = new Date().toISOString().slice(0, 10);
+    const live = list.filter(c => c.active && (!c.expires_at || c.expires_at >= today) && (c.max_uses === null || c.max_uses === undefined || c.used < c.max_uses));
+    const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+    set('cnlive', live.length);
+    set('cnused', list.reduce((a, c) => a + (+c.used || 0), 0));
+    set('cndisc', fmt(list.reduce((a, c) => a + (+c.revenue || 0), 0)));
+    el.innerHTML = list.length ? list.map(c => {
+      const expired = c.expires_at && c.expires_at < today;
+      const out = c.max_uses !== null && c.max_uses !== undefined && c.used >= c.max_uses;
+      const state = !c.active ? ['موقوف', 'st-cancelled'] : expired ? ['منتهي', 'st-cancelled'] : out ? ['خلص', 'st-cancelled'] : ['شغال', 'st-done'];
+      return `<div class="ocard"><div class="h"><div><b>${esc(c.code)}</b><div class="m">${couponKindLabel(c.kind)}${c.kind === 'delivery' ? '' : ' — ' + (c.kind === 'percent' ? c.value + '%' : fmt(c.value))} • الحد الأدنى ${fmt(c.min_order)}${c.expires_at ? ' • لحد ' + esc(c.expires_at) : ''}</div></div>
+        <span class="badge-st ${state[1]}">${state[0]}</span></div>
+      ${c.note ? `<div class="m">${esc(c.note)}</div>` : ''}
+      <div class="m">اتستخدم ${c.used || 0}${c.max_uses ? ' من ' + c.max_uses : ''} مرة • إجمالي خصومات ${fmt(c.revenue || 0)}</div>
+      <div class="acts"><button class="btn sm ${c.active ? 'ghost' : ''}" data-act="admCouponToggle" data-c="${esc(c.code)}" data-on="${c.active ? 'false' : 'true'}">${c.active ? 'إيقاف' : 'تشغيل'}</button>
+        ${isOwner() ? `<button class="btn sm danger" data-act="admCouponDel" data-c="${esc(c.code)}">حذف</button>` : ''}</div></div>`;
+    }).join('') : '<p style="font-size:13px;color:#7d7a70">لسه مفيش أكواد — اعمل أول كود من الفورم فوق.</p>';
+  }, 40);
+  return `<div class="statgrid" style="padding:0 0 10px">
+    <div class="stat"><div class="k">أكواد شغالة</div><div class="v" id="cnlive">—</div></div>
+    <div class="stat"><div class="k">مرات استخدام</div><div class="v" id="cnused">—</div></div>
+    <div class="stat"><div class="k">خصومات اتاخدت</div><div class="v" id="cndisc">—</div></div></div>
+  <div class="chart"><h3>كود خصم جديد</h3>
+    <div class="two"><div class="field"><label>الكود</label><input id="ccode" placeholder="NIGHT20" style="text-transform:uppercase"></div>
+      <div class="field"><label>نوع الخصم</label><select id="ckind"><option value="percent">نسبة %</option><option value="fixed">مبلغ ثابت</option><option value="delivery">توصيل مجاني</option></select></div></div>
+    <div class="two"><div class="field"><label>القيمة</label><input id="cvalue" type="number" inputmode="decimal" placeholder="20"></div>
+      <div class="field"><label>الحد الأدنى للطلب</label><input id="cmin" type="number" inputmode="decimal" placeholder="0"></div></div>
+    <div class="two"><div class="field"><label>أقصى عدد استخدامات</label><input id="cmax" type="number" inputmode="numeric" placeholder="بدون حد"></div>
+      <div class="field"><label>ينتهي في</label><input id="cexp" type="date"></div></div>
+    <div class="field"><label>وصف يظهر للعميل</label><input id="cnote" placeholder="خصم 20% لحد 12 بالليل"></div>
+    <button class="btn block gold" data-act="admCouponSave">حفظ الكود</button>
+    <p style="font-size:11.5px;color:#7d7a70;margin-top:8px">الخصم بيتحسب ويتأكد على السيرفر وقت الطلب — يعني مفيش طريقة حد يستخدم كود منتهي أو يعدي حد الاستخدامات.</p></div>
+  <div class="chart"><h3>الأكواد</h3><div id="couponlist"><p style="font-size:13px;color:#7d7a70">جارٍ التحميل…</p></div></div>
+  <div class="chart"><h3>قواعد نقاط الولاء</h3>
+    <p style="font-size:12.5px;color:#7d7a70;margin-bottom:10px">النقاط بتتحسب على السيرفر وقت ما الطلب يوصل، والعميل بيستخدمها في الطلب الجاي.</p>
+    <div class="two"><div class="field"><label>كل كام جنيه = نقطة</label><input id="lrearn" type="number" value="${loyaltyConf().earn_per}"></div>
+      <div class="field"><label>قيمة النقطة (ج.م)</label><input id="lpval" type="number" step="0.05" value="${loyaltyConf().point_value}"></div></div>
+    <div class="two"><div class="field"><label>أقل عدد نقاط للاستخدام</label><input id="lmin" type="number" value="${loyaltyConf().min_redeem}"></div>
+      <div class="field"><label>أقصى نسبة من الطلب %</label><input id="lmax" type="number" value="${loyaltyConf().max_pct}"></div></div>
+    <button class="btn block" data-act="admLoyaltySave">حفظ قواعد النقاط</button></div>`;
+}
+async function admCouponSave() {
+  const g = id => ((document.getElementById(id) || {}).value || '');
+  const code = g('ccode'), kind = g('ckind') || 'percent', value = g('cvalue'), min = g('cmin'), max = g('cmax'), exp = g('cexp'), note = g('cnote');
+  if (!code.trim()) return toast('اكتب الكود');
+  if (kind !== 'delivery' && !(+value > 0)) return toast('اكتب قيمة الخصم');
+  try {
+    const r = await couponSave({ code, kind, value, min, max_uses: max, expires: exp, note, active: true });
+    if (r && r.error) return toast(r.error);
+    COUPONS = null; await cloudPullCoupons(); renderAdmin();
+    toast('تم حفظ الكود ' + (r.code || code));
+  } catch (e) { toast('مش قادر أحفظ الكود'); }
+}
+async function admCouponToggle(code, on) {
+  try { await couponToggle(code, on); COUPONS = null; await cloudPullCoupons(); renderAdmin(); }
+  catch (e) { toast('فشل التحديث'); }
+}
+async function admCouponDel(code) {
+  if (!confirm('حذف الكود ' + code + '؟')) return;
+  try { await couponDelete(code); COUPONS = null; await cloudPullCoupons(); renderAdmin(); toast('اتحذف'); }
+  catch (e) { toast('فشل الحذف'); }
 }
 
 function adminSettings() {
@@ -431,4 +528,177 @@ function loadDemo() {
 function clearDemo() {
   S.orders = S.orders.filter(o => !o.demo); S.bookings = S.bookings.filter(b => !b.demo);
   save(); toast('تم مسح بيانات الديمو'); renderAdmin();
+}
+
+/* ---------- inventory: the owner sets quantities; the database decrements on every order ---------- */
+let INVROWS = null;
+async function loadInventoryAdmin(force) {
+  if (INVROWS && !force) return INVROWS;
+  try { const r = await inventoryAdmin(); INVROWS = Array.isArray(r) ? r : []; } catch (e) { INVROWS = null; }
+  return INVROWS;
+}
+function adminInventory() {
+  setTimeout(async () => {
+    const rows = await loadInventoryAdmin(true);
+    const el = document.getElementById('invlist'); if (!el) return;
+    if (!rows) { el.innerHTML = '<p style="font-size:13px;color:#d64545">مش قادر أجيب المخزون — اتأكد من النت</p>'; return; }
+    const map = {};
+    rows.forEach(r => { map[r.item_id] = r; INV[r.item_id] = { qty: r.qty, sold_out: !!r.sold_out, low_at: r.low_at }; });
+    const outN = rows.filter(r => r.sold_out || (r.qty !== null && r.qty <= 0)).length;
+    const lowN = rows.filter(r => !r.sold_out && r.qty !== null && r.qty > 0 && r.qty <= (r.low_at || 3)).length;
+    const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+    set('invout', outN); set('invlow', lowN);
+    el.innerHTML = S.categories.map(c => {
+      const items = S.items.filter(i => i.cat === c.id);
+      if (!items.length) return '';
+      return `<div class="chart"><h3>${esc(c.name)}</h3>${items.map(i => {
+        const r = map[i.id] || { qty: null, sold_out: false, low_at: 3 };
+        const off = r.sold_out || (r.qty !== null && r.qty <= 0);
+        const low = !off && r.qty !== null && r.qty <= (r.low_at || 3);
+        return `<div class="invrow${off ? ' off' : ''}">
+          <div class="iv-n"><b>${esc(i.name)}</b><span>${fmt(i.price)} • ${r.qty === null || r.qty === undefined ? 'العدد غير متتبع' : 'باقي ' + r.qty}${low ? ' ⚠️' : ''}</span></div>
+          <div class="iv-c">
+            <button class="btn sm ghost" data-act="admInvStep" data-id="${i.id}" data-d="-1">−</button>
+            <input id="inv-${i.id}" value="${r.qty === null || r.qty === undefined ? '' : r.qty}" inputmode="numeric" placeholder="—" onchange="admInvSave('${i.id}', this.value)">
+            <button class="btn sm ghost" data-act="admInvStep" data-id="${i.id}" data-d="1">+</button>
+            <button class="btn sm ${off ? 'gold' : 'danger'}" data-act="admInvOut" data-id="${i.id}" data-out="${off ? 'false' : 'true'}">${off ? 'رجّعه' : 'نفد'}</button>
+          </div></div>`;
+      }).join('')}</div>`;
+    }).join('');
+  }, 40);
+  return `<div class="statgrid" style="padding:0 0 10px">
+    <div class="stat"><div class="k">أصناف نفدت</div><div class="v" id="invout">—</div><div class="d">مش بتظهر للطلب</div></div>
+    <div class="stat"><div class="k">قربت تخلص</div><div class="v" id="invlow">—</div><div class="d">باقي 3 أو أقل</div></div></div>
+  <div class="chart"><h3>إزاي بيشتغل</h3><p style="font-size:12.5px;color:#7d7a70;line-height:1.9">حدّد عدد الأصناف اللي عندك، والعدد بيقل أوتوماتيك مع كل طلب من السيرفر. لما يوصل صفر الصنف بيتقفل لوحده والعميل بيلاقيه "نفد" في المنيو ومش يقدر يطلبه. تقدر كمان تدوس "نفد" يدويًا. سيب الخانة فاضية لو مش عايز تتبع عدد الصنف ده.</p></div>
+  <div id="invlist"><p style="font-size:13px;color:#7d7a70">جارٍ التحميل…</p></div>`;
+}
+async function admInvSave(itemId, value) {
+  const v = String(value == null ? '' : value).trim();
+  const qty = v === '' ? null : Math.max(0, parseInt(v, 10) || 0);
+  const cur = INV[itemId] || {};
+  const soldOut = qty === null ? !!cur.sold_out : qty <= 0;
+  try {
+    await inventorySet(itemId, qty, soldOut);
+    INVROWS = null; await cloudPullInventory(); renderAdmin();
+    toast(qty === null ? 'العدد بقى غير متتبع' : 'تم الحفظ — باقي ' + qty);
+  } catch (e) { toast('فشل الحفظ'); }
+}
+async function admInvStep(itemId, d) {
+  const cur = INV[itemId] || { qty: null };
+  const base = cur.qty === null || cur.qty === undefined ? 0 : cur.qty;
+  const qty = Math.max(0, base + d);
+  try {
+    await inventorySet(itemId, qty, qty <= 0);
+    INVROWS = null; await cloudPullInventory(); renderAdmin();
+  } catch (e) { toast('فشل التحديث'); }
+}
+async function admInvOut(itemId, out) {
+  const cur = INV[itemId] || { qty: null };
+  const qty = cur.qty === null || cur.qty === undefined ? null : (out ? cur.qty : Math.max(cur.qty, 1));
+  try {
+    await inventorySet(itemId, qty, out);
+    INVROWS = null; await cloudPullInventory(); renderAdmin();
+    toast(out ? 'اتقفل — مش هيتطلب' : 'رجع متاح للطلب');
+  } catch (e) { toast('فشل التحديث'); }
+}
+
+/* ---------- reports: every number comes from the orders in the database ---------- */
+function reportWindow(period) {
+  const now = new Date(), start = new Date(now);
+  if (period === 'today') start.setHours(0, 0, 0, 0);
+  else { start.setDate(start.getDate() - (Number(period) - 1)); start.setHours(0, 0, 0, 0); }
+  const span = Math.max(60000, now.getTime() - start.getTime());
+  const prevEnd = new Date(start.getTime() - 1000);
+  const prevStart = new Date(prevEnd.getTime() - span);
+  return { start, end: now, prevStart, prevEnd };
+}
+function inWindow(o, a, b) { const t = new Date(o.at).getTime(); return t >= a.getTime() && t <= b.getTime(); }
+function reportData(period) {
+  const w = reportWindow(period);
+  const live = S.orders.filter(o => o.status !== 'cancelled');
+  const cur = live.filter(o => inWindow(o, w.start, w.end));
+  const prev = live.filter(o => inWindow(o, w.prevStart, w.prevEnd));
+  const sum = a => a.reduce((x, o) => x + (+o.total || 0), 0);
+  const rev = sum(cur), prevRev = sum(prev);
+  const items = {};
+  cur.forEach(o => (o.items || []).forEach(i => {
+    const k = i.name || '—';
+    items[k] = items[k] || { name: k, qty: 0, rev: 0 };
+    items[k].qty += (+i.qty || 0);
+    items[k].rev += (+i.qty || 0) * (+i.price || 0);
+  }));
+  const top = Object.values(items).sort((a, b) => b.rev - a.rev);
+  const hours = new Array(24).fill(0), weekdays = new Array(7).fill(0);
+  cur.forEach(o => { const d = new Date(o.at); hours[d.getHours()] += 1; weekdays[d.getDay()] += 1; });
+  const cancelled = S.orders.filter(o => o.status === 'cancelled' && inWindow(o, w.start, w.end)).length;
+  const pay = { cash: 0, card: 0 }, kind = { delivery: 0, pickup: 0 };
+  cur.forEach(o => { pay[o.pay === 'card' ? 'card' : 'cash'] += (+o.total || 0); kind[o.type === 'pickup' ? 'pickup' : 'delivery'] += 1; });
+  const newCust = cur.filter(o => { const first = S.orders.filter(x => ((x.customer || {}).phone || '') === ((o.customer || {}).phone || '')).sort((a, b) => new Date(a.at) - new Date(b.at))[0]; return first && first.id === o.id; }).length;
+  return { w, cur, prev, rev, prevRev, ticket: cur.length ? rev / cur.length : 0, prevTicket: prev.length ? prevRev / prev.length : 0, top, hours, weekdays, cancelled, pay, kind, newCust };
+}
+function deltaTag(now, before, invert) {
+  if (!before) return now ? '<span class="dlt new">أول فترة فيها بيانات</span>' : '';
+  const p = Math.round((now - before) / before * 100);
+  if (!isFinite(p)) return '';
+  const good = invert ? p <= 0 : p >= 0;
+  return `<span class="dlt ${good ? 'up' : 'down'}">${p >= 0 ? '▲' : '▼'} ${Math.abs(p)}%</span>`;
+}
+function adminReports() {
+  const period = window._repPeriod || '7';
+  const d = reportData(period);
+  const chips = [['today', 'النهاردة'], ['7', 'آخر 7 أيام'], ['30', 'آخر 30 يوم']];
+  const hourMax = Math.max(1, ...d.hours);
+  const dayNames = ['الأحد', 'الاتنين', 'التلاتا', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
+  const dayMax = Math.max(1, ...d.weekdays);
+  const topMax = d.top.length ? d.top[0].rev : 1;
+  const empty = !d.cur.length;
+  const hourRows = d.hours.map((n, h) => ({ h, n })).filter(x => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 3);
+  const label = x => x.h + ':00';
+  return `<div class="chips" style="padding:0 0 10px">${chips.map(([k, t]) => `<button class="chip ${period === k ? 'on' : ''}" data-act="admReport" data-p="${k}">${t}</button>`).join('')}
+    <button class="chip" data-act="admReportCsv">⬇ تصدير CSV</button></div>
+  <div class="statgrid" style="padding:0 0 10px">
+    <div class="stat"><div class="k">المبيعات</div><div class="v">${fmt(d.rev)}</div><div class="d">${deltaTag(d.rev, d.prevRev)} مقابل الفترة اللي قبلها</div></div>
+    <div class="stat"><div class="k">عدد الطلبات</div><div class="v">${d.cur.length}</div><div class="d">${deltaTag(d.cur.length, d.prev.length)}</div></div>
+    <div class="stat"><div class="k">متوسط الفاتورة</div><div class="v">${fmt(d.ticket)}</div><div class="d">${deltaTag(d.ticket, d.prevTicket)}</div></div>
+    <div class="stat"><div class="k">أصناف اتباعت</div><div class="v">${d.top.reduce((a, x) => a + x.qty, 0)}</div><div class="d">${d.cancelled} طلب ملغي • ${d.newCust} عميل جديد</div></div></div>
+  ${empty ? `<div class="empty"><div class="e">📈</div>مفيش طلبات في الفترة دي لسه<br><span style="font-size:12.5px;color:#7d7a70">الأرقام بتتحسب من الطلبات الحقيقية — أول ما يبدأ يجيلك طلبات هتلاقي هنا كل حاجة.</span></div>` : `
+  <div class="chart"><h3>الأصناف الأكثر مبيعاً</h3>
+    ${d.top.slice(0, 8).map((t, i) => `<div class="barrow"><div class="br-n"><b>${i + 1}. ${esc(t.name)}</b><span>${t.qty} صنف • ${fmt(t.rev)}</span></div>
+      <div class="br-t"><i style="width:${Math.max(4, Math.round(t.rev / topMax * 100))}%"></i></div></div>`).join('')}</div>
+  <div class="chart"><h3>ساعات الزحمة</h3>
+    <div class="bars">${d.hours.map((n, h) => `<div class="bar" style="height:${Math.round(n / hourMax * 85) + 4}px" title="${label({ h })} — ${n} طلب">${h % 3 === 0 ? `<span>${h}</span>` : ''}</div>`).join('')}</div><div style="height:16px"></div>
+    <p style="font-size:12.5px;color:#7d7a70">${hourRows.length ? 'أكتر ساعات:' : 'مفيش بيانات كفاية'} ${hourRows.map(x => `<b>${label(x)}</b> (${x.n})`).join(' • ')}</p></div>
+  <div class="chart"><h3>أيام الأسبوع</h3>
+    <div class="bars">${d.weekdays.map((n, i) => `<div class="bar" style="height:${Math.round(n / dayMax * 85) + 4}px" title="${dayNames[i]} — ${n} طلب"><span>${dayNames[i].slice(0, 3)}</span></div>`).join('')}</div><div style="height:16px"></div></div>
+  <div class="chart"><h3>تفاصيل الفترة</h3>
+    <div class="sum"><div><span>كاش</span><span>${fmt(d.pay.cash)}</span></div>
+      <div><span>فيزا</span><span>${fmt(d.pay.card)}</span></div>
+      <div><span>توصيل / استلام</span><span>${d.kind.delivery} / ${d.kind.pickup}</span></div>
+      <div><span>نسبة الإلغاء</span><span>${d.cur.length + d.cancelled ? Math.round(d.cancelled / (d.cur.length + d.cancelled) * 100) : 0}%</span></div>
+      <div class="tot"><span>متوسط الفاتورة</span><span>${fmt(d.ticket)}</span></div></div></div>`}`;
+}
+function adminReportCsv() {
+  const period = window._repPeriod || '7';
+  const d = reportData(period);
+  const rows = [['الفترة', 'المبيعات', 'عدد الطلبات', 'متوسط الفاتورة', 'ملغي', 'كاش', 'فيزا']];
+  rows.push([period === 'today' ? 'النهاردة' : period + ' يوم', Math.round(d.rev), d.cur.length, Math.round(d.ticket), d.cancelled, Math.round(d.pay.cash), Math.round(d.pay.card)]);
+  rows.push([]);
+  rows.push(['الصنف', 'الكمية', 'الإيراد']);
+  d.top.forEach(t => rows.push([t.name, t.qty, Math.round(t.rev)]));
+  rows.push([]);
+  rows.push(['الساعة', 'عدد الطلبات']);
+  d.hours.forEach((n, h) => { if (n) rows.push([h + ':00', n]); });
+  const csv = '\ufeff' + rows.map(r => r.join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = 'avino-report-' + period + '.csv';
+  a.click();
+}
+async function admLoyaltySave() {
+  const g = id => +((document.getElementById(id) || {}).value || 0);
+  try {
+    const r = await loyaltyRulesSave({ earn_per: g('lrearn'), point_value: g('lpval'), min_redeem: g('lmin'), max_pct: g('lmax') });
+    if (r && r.error) return toast(r.error);
+    await cloudPullLoyaltyRules(); renderAdmin(); toast('تم حفظ قواعد النقاط');
+  } catch (e) { toast('فشل الحفظ'); }
 }

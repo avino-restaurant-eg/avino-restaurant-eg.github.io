@@ -232,3 +232,39 @@ html[data-theme="dark"] .cat .ph,html[data-theme="dark"] .cat span{color:var(--i
 html[data-theme="dark"] .pushcard,html[data-theme="dark"] .pushrow{background:#1a2027;border-color:var(--line)}
 html[data-theme="dark"] .pushnote{background:#1a2027;color:var(--mut)}
 html[data-theme="dark"] .plogrow{border-color:var(--line)}
+
+/* ---- features: saved details, coupons, loyalty, inventory, reports ---- */
+.lowstock{position:absolute;bottom:8px;right:8px;background:#c07a13;color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border-radius:20px}
+.pmsg{font-size:12px;margin:0 0 10px}
+.pmsg.ok{color:#2e8b57}
+.pmsg.bad{color:#d64545}
+.loyaltyrow{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px;margin:12px 0;box-shadow:var(--sh)}
+.loyaltyrow b{display:block;font-size:13.5px;margin-bottom:2px}
+.loyaltyrow span{font-size:11.5px;color:var(--mut);line-height:1.6;display:block}
+.savedcard{background:#fff;border:1px solid var(--line);border-right:4px solid var(--gold);border-radius:16px;padding:12px;margin:0 0 12px;box-shadow:var(--sh)}
+.savedcard .sc-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.savedcard .sc-h b{font-size:13.5px}
+.savedcard .sc-b{font-size:13px;line-height:1.8}
+.savedcard .sc-f{font-size:11.5px;color:var(--mut);margin-top:6px}
+.chip-mini{font-size:11px;font-weight:800;padding:3px 8px;border-radius:20px;white-space:nowrap}
+.chip-mini.ok{background:#eaf5ee;color:#2c6b48}
+.chip-mini.warn{background:#fdf1e0;color:#a86a10}
+.chip-mini.bad{background:#fdecec;color:#c53b3b}
+.invrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #f2eee5;flex-wrap:wrap}
+.invrow.off{opacity:.6}
+.invrow .iv-n{flex:1;min-width:120px}
+.invrow .iv-n b{display:block;font-size:13px}
+.invrow .iv-n span{font-size:11.5px;color:var(--mut)}
+.invrow .iv-c{display:flex;align-items:center;gap:5px}
+.invrow .iv-c input{width:56px;padding:7px 6px;text-align:center;font-size:13px}
+.barrow{padding:6px 0;border-bottom:1px solid #f2eee5}
+.barrow .br-n{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12.5px}
+.barrow .br-n span{color:var(--mut);font-size:11.5px;white-space:nowrap}
+.barrow .br-t{height:7px;background:#f2eee5;border-radius:6px;margin-top:5px;overflow:hidden}
+.barrow .br-t i{display:block;height:100%;background:linear-gradient(90deg,var(--g2),var(--g));border-radius:6px}
+.dlt{font-size:11px;font-weight:800;padding:1px 6px;border-radius:20px;background:#f2eee5;color:var(--mut)}
+.dlt.up{background:#eaf5ee;color:#2c6b48}
+.dlt.down{background:#fdecec;color:#c53b3b}
+.dlt.new{background:#fdf1e0;color:#a86a10}
+html[data-theme="dark"] .savedcard,html[data-theme="dark"] .loyaltyrow{background:#1a2027;border-color:var(--line)}
+html[data-theme="dark"] .barrow .br-t{background:#2a323a}

@@ -1,4 +1,4 @@
-const C = 'avino-v6';
+const C = 'avino-v7';
 const SB = { url: 'https://yrcfbswlwjgupshfnetk.supabase.co', key: 'sb_publishable_Vzm4nkM0lu_Gft23D1CnAw_LSqW9cPR' };
 const ASSETS = ['./', 'index.html', 'assets/css/app.css', 'assets/js/data.js', 'assets/js/cloud.js', 'assets/js/push.js', 'assets/js/app.js', 'assets/js/admin.js', 'manifest.webmanifest'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });

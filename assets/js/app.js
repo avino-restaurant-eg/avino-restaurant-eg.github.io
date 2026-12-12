@@ -12,10 +12,25 @@ function defaults() {
     settings: { ...SETTINGS }, categories: CATEGORIES.map(c => ({ ...c })),
     items: ITEMS.map(i => ({ available: true, ...i })), promos: PROMOS.map(p => ({ ...p })),
     orders: [], bookings: [], favorites: [], cart: [],
-    profile: { name: '', phone: '', area: '', address: '' }, seq: 1001
+    profile: { name: '', phone: '', area: '', address: '' }, seq: 1001,
+    loyalty: { ok: false, points: 0, orders_count: 0, spend: 0 },
+    loyaltyCfg: { ...LOYALTY }, usePoints: false, promoMsg: ''
   };
 }
-let S = (() => { try { const r = JSON.parse(localStorage.getItem(LS)); if (r && r.items) { r.items.forEach(i => { if (i.available === undefined) i.available = true; }); return r; } } catch (e) { } const d = defaults(); localStorage.setItem(LS, JSON.stringify(d)); return d; })();
+let S = (() => {
+  try {
+    const r = JSON.parse(localStorage.getItem(LS));
+    if (r && r.items) {
+      r.items.forEach(i => { if (i.available === undefined) i.available = true; });
+      if (!r.loyalty) r.loyalty = { ok: false, points: 0, orders_count: 0, spend: 0 };
+      if (!r.loyaltyCfg) r.loyaltyCfg = { ...LOYALTY };
+      if (r.usePoints === undefined) r.usePoints = false;
+      if (r.promoMsg === undefined) r.promoMsg = '';
+      return r;
+    }
+  } catch (e) { }
+  const d = defaults(); localStorage.setItem(LS, JSON.stringify(d)); return d;
+})();
 function save() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { } }
 function toast(msg) {
   const t = $('#toast'); t.innerHTML = `<div class="toast">${esc(msg)}</div>`;
@@ -23,19 +38,31 @@ function toast(msg) {
 }
 const itemById = id => S.items.find(i => i.id === id);
 const catById = id => S.categories.find(c => c.id === id);
+const loyaltyConf = () => Object.assign({ ...LOYALTY }, S.loyaltyCfg || {});
+const earnPoints = total => Math.floor(Math.max(total, 0) / (loyaltyConf().earn_per || 10));
 
 /* cart */
 function cartCount() { return S.cart.reduce((a, c) => a + c.qty, 0); }
 function cartSubtotal() { return S.cart.reduce((a, c) => a + c.price * c.qty, 0); }
 function activePromo() { return S.promo ? S.promos.find(p => p.code === S.promo) : null; }
 function cartTotals() {
-  const sub = cartSubtotal(), p = activePromo(); let fee = S.settings.deliveryFee, disc = 0;
+  const sub = cartSubtotal(), p = activePromo();
+  const cfg = Object.assign({ ...LOYALTY }, S.loyaltyCfg || {});
+  let fee = S.settings.deliveryFee, disc = 0, freeDel = false;
   if (p && sub >= (p.min || 0)) {
     if (p.type === 'percent') disc = Math.round(sub * p.value / 100);
-    else if (p.type === 'fixed') disc = p.value;
-    else if (p.type === 'delivery') fee = 0;
+    else if (p.type === 'fixed') disc = Math.min(p.value, sub);
+    else if (p.type === 'delivery') freeDel = true;
   }
-  return { sub, fee, disc, total: Math.max(0, sub - disc) + fee };
+  /* نقاط الولاء: العميل يختار يستخدمها، والحد الأقصى نسبة من قيمة الطلب */
+  let pointsUsed = 0, pointsDisc = 0;
+  if (S.usePoints && S.loyalty && S.loyalty.ok && cfg.point_value > 0) {
+    const cap = Math.floor(Math.max(sub - disc, 0) * cfg.max_pct / 100 / cfg.point_value);
+    pointsUsed = Math.min(S.loyalty.points || 0, cap);
+    if (pointsUsed < cfg.min_redeem) pointsUsed = 0;
+    pointsDisc = Math.round(pointsUsed * cfg.point_value);
+  }
+  return { sub, fee: freeDel ? 0 : fee, disc, pointsUsed, pointsDisc, freeDel, total: Math.max(0, sub - disc - pointsDisc) + (freeDel ? 0 : fee) };
 }
 function addToCart(line) {
   const same = S.cart.find(c => c.id === line.id && JSON.stringify(c.opts) === JSON.stringify(line.opts) && (c.note || '') === (line.note || ''));
@@ -114,11 +141,13 @@ function homeView() {
 }
 
 function card(it) {
-  const off = !it.available;
+  const stock = stockState(it.id);
+  const off = it.available === false || stock === 'out';
+  const low = !off && stock === 'low' ? (invOf(it.id) || {}).qty : null;
   return `<div class="card"><a class="ph" href="#/item/${it.id}"><img src="${it.img}" alt="${esc(it.name)}" loading="lazy">
     ${(it.tags || []).includes('الأكثر طلباً') ? '<span class="tag">الأكثر طلباً</span>' : (it.tags || []).includes('مميز') ? '<span class="tag">مميز</span>' : (it.tags || []).includes('حار') ? '<span class="tag hot">حار</span>' : ''}
     <button class="fav" data-act="fav" data-id="${it.id}">${S.favorites.includes(it.id) ? '❤️' : '🤍'}</button>
-    ${off ? '<div class="sold">غير متوفر</div>' : ''}</a>
+    ${off ? '<div class="sold">نفد دلوقتي</div>' : low !== null ? `<div class="lowstock">باقي ${low} بس</div>` : ''}</a>
     <div class="bd"><h3>${esc(it.name)}</h3><div class="ds">${esc(it.desc)}</div>
       <div class="row"><div class="price">${fmt(it.price)} <small>يبدأ من</small></div>
       ${off ? '' : `<button class="add" data-act="add" data-id="${it.id}">+</button>`}</div></div></div>`;
@@ -143,6 +172,7 @@ function menuView(cat) {
 /* item detail */
 function itemView(id) {
   const it = itemById(id); if (!it) return homeView();
+  const off = !itemOrderable(it);
   const sel = { opts: {}, qty: 1, note: '' };
   (it.opts || []).forEach(g => { const d = g.required ? (g.multi ? [] : g.choices[0].id) : (g.multi ? [] : null); sel.opts[g.id] = d; });
   const priceOf = () => {
@@ -169,7 +199,7 @@ function itemView(id) {
       <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 0 16px">
         <div class="qty"><button data-act="q" data-d="-1">−</button><span id="qv">${sel.qty}</span><button data-act="q" data-d="1">+</button></div>
         <div class="price" style="font-size:19px" id="tp">${fmt(priceOf() * sel.qty)}</div></div>
-      <button class="btn block gold" data-act="addline" style="margin-bottom:14px">أضف للسلة — <span id="bt">${fmt(priceOf() * sel.qty)}</span></button>
+      ${off ? `<div class="pushnote">😔 الصنف ده نفد دلوقتي — بنجهزه تاني قريب. اختار حاجة تانية من المنيو.</div>` : `<button class="btn block gold" data-act="addline" style="margin-bottom:14px">أضف للسلة — <span id="bt">${fmt(priceOf() * sel.qty)}</span></button>`}
       <a class="btn block ghost" href="#/menu" style="margin-bottom:20px">رجوع للمنيو</a>
     </div>`;
     $('#note').oninput = e => sel.note = e.target.value;
@@ -188,6 +218,7 @@ function itemClicks(e) {
     paint();
   } else if (a === 'q') { sel.qty = Math.max(1, sel.qty + (+t.dataset.d)); paint(); }
   else if (a === 'addline') {
+    if (!itemOrderable(it)) return toast('الصنف ده نفد دلوقتي');
     const opts = [];
     (it.opts || []).forEach(g => { const v = sel.opts[g.id]; if (g.multi) (v || []).forEach(c => opts.push(g.choices.find(x => x.id === c).name)); else if (v) opts.push(g.choices.find(x => x.id === v).name); });
     addToCart({ key: uid('L'), id: it.id, name: it.name, img: it.img, price: priceOf(), qty: sel.qty, opts, note: sel.note || '' });
@@ -195,19 +226,63 @@ function itemClicks(e) {
   }
 }
 
+/* شيل من السلة أي صنف نفد أو اتشال من المنيو */
+function pruneCart() {
+  if (!S.cart.length || typeof stockState !== 'function') return;
+  const gone = S.cart.filter(c => { const it = itemById(c.id); return !it || !itemOrderable(it); });
+  if (!gone.length) return;
+  S.cart = S.cart.filter(c => gone.indexOf(c) < 0);
+  save();
+  setTimeout(() => toast('اتشال من السلة: ' + gone.map(g => g.name).join('، ') + ' — نفد'), 80);
+}
+
+function orderError(e) {
+  const m = (e && e.message) || '';
+  if (m.indexOf('SOLD_OUT:') === 0) {
+    const it = itemById(m.split(':')[1]);
+    return 'الصنف ' + (it ? it.name : '') + ' نفد قبل ما الطلب يوصل — شيله من السلة وجرب تاني';
+  }
+  if (m === 'COUPON_INVALID') return 'كود الخصم مش صحيح — شيله وجرب تاني';
+  if (m === 'COUPON_INACTIVE') return 'كود الخصم مش شغال دلوقتي';
+  if (m === 'COUPON_EXPIRED') return 'كود الخصم انتهت صلاحيته';
+  if (m === 'COUPON_USED_UP') return 'كود الخصم خلص عدد مراته';
+  if (m === 'COUPON_MIN') return 'قيمة الطلب أقل من الحد الأدنى للكود';
+  return 'مش قادر أبعت الطلب — اتأكد من النت وجرب تاني';
+}
+
+async function applyCoupon() {
+  const el = document.getElementById('promo'); if (!el) return;
+  const code = (el.value || '').trim().toUpperCase();
+  if (!code) return toast('اكتب كود الخصم');
+  try {
+    const r = await couponCheck(code, cartSubtotal());
+    if (!r || !r.ok) { S.promo = ''; S.promoMsg = (r && r.error) || 'كود غير صحيح'; save(); route(); return; }
+    S.promo = r.code;
+    S.promoMsg = '✓ ' + (r.free_delivery ? 'توصيل مجاني' : 'خصم ' + fmt(r.disc)) + (r.note ? ' — ' + r.note : '');
+    save(); toast('تم تطبيق ' + r.code); route();
+  } catch (e) {
+    S.promoMsg = 'مش قادر أتحقق من الكود — جرب تاني'; save(); route();
+  }
+}
+
 /* cart */
 function cartView() {
+  pruneCart();
   const t = cartTotals(), p = activePromo();
+  const cfg = Object.assign({ ...LOYALTY }, S.loyaltyCfg || {});
+  const canPoints = !!(S.loyalty && S.loyalty.ok && (S.loyalty.points || 0) >= cfg.min_redeem);
   $('#app').innerHTML = `
   <div class="sec"><h2>سلة الطلبات</h2><a href="#/menu">+ أضف أصناف</a></div>
   ${S.cart.length ? `<div class="rows">${S.cart.map((c, i) => `<div class="row"><div class="ph"><img src="${c.img}"></div>
     <div class="info"><h3>${esc(c.name)}</h3><p>${esc((c.opts || []).join(' • ') || 'بدون إضافات')}${c.note ? ' • ' + esc(c.note) : ''}</p>
     <div style="display:flex;align-items:center;justify-content:space-between;margin-top:6px"><div class="qty"><button data-act="cq" data-i="${i}" data-d="-1">−</button><span>${c.qty}</span><button data-act="cq" data-i="${i}" data-d="1">+</button></div><b class="price">${fmt(c.price * c.qty)}</b></div></div></div>`).join('')}</div>
   <div class="wrap">
-    <div class="field" style="display:flex;gap:8px"><input id="promo" placeholder="كود الخصم" value="${esc(S.promo || '')}"><button class="btn sm" data-act="promo">تطبيق</button></div>
-    ${p ? `<p style="font-size:12px;color:#2e8b57;margin-bottom:10px">✓ ${esc(p.desc)}</p>` : ''}
+    <div class="field" style="display:flex;gap:8px"><input id="promo" placeholder="كود الخصم" value="${esc(S.promo || '')}" ${p ? 'disabled' : ''}><button class="btn sm ${p ? 'ghost' : ''}" data-act="${p ? 'clearpromo' : 'applycoupon'}">${p ? 'إلغاء' : 'تطبيق'}</button></div>
+    ${S.promoMsg ? `<p class="pmsg ${p ? 'ok' : 'bad'}">${esc(S.promoMsg)}</p>` : ''}
+    ${canPoints ? `<div class="loyaltyrow"><div><b>عندك ${S.loyalty.points} نقطة ولاء</b><span>كل ${cfg.min_redeem} نقطة = ${fmt(cfg.min_redeem * cfg.point_value)} خصم، بحد أقصى ${cfg.max_pct}% من الطلب</span></div><div class="sw ${S.usePoints ? 'on' : ''}" data-act="togglepoints"></div></div>` : ''}
     <div class="sum"><div><span>المجموع</span><span>${fmt(t.sub)}</span></div>
-      ${t.disc ? `<div style="color:#d64545"><span>الخصم</span><span>-${fmt(t.disc)}</span></div>` : ''}
+      ${t.disc ? `<div style="color:#d64545"><span>خصم ${esc(S.promo || '')}</span><span>-${fmt(t.disc)}</span></div>` : ''}
+      ${t.pointsDisc ? `<div style="color:#d64545"><span>نقاط الولاء (${t.pointsUsed})</span><span>-${fmt(t.pointsDisc)}</span></div>` : ''}
       <div><span>التوصيل</span><span>${t.fee ? fmt(t.fee) : 'مجاني'}</span></div>
       <div class="tot"><span>الإجمالي</span><span>${fmt(t.total)}</span></div></div>
     ${t.sub < S.settings.minOrder ? `<p style="font-size:12.5px;color:#d64545;margin-top:10px">الحد الأدنى للطلب ${fmt(S.settings.minOrder)} — باقي ${fmt(S.settings.minOrder - t.sub)}</p>` : ''}
@@ -217,61 +292,95 @@ function cartView() {
 
 /* checkout */
 function checkoutView() {
-  const t = cartTotals(); const pr = S.profile;
   if (!S.cart.length) return cartView();
+  const t = cartTotals(), pr = S.profile;
+  const saved = !!(pr.name && pr.phone && pr.address);
+  const edit = window._ckEdit === undefined ? !saved : window._ckEdit;
+  const cfg = Object.assign({ ...LOYALTY }, S.loyaltyCfg || {});
+  const canPoints = !!(S.loyalty && S.loyalty.ok && (S.loyalty.points || 0) >= cfg.min_redeem);
   $('#app').innerHTML = `
   <div class="sec"><h2>إتمام الطلب</h2><a href="#/cart">رجوع للسلة</a></div>
   <div class="wrap">
     <div class="seg" style="margin-bottom:14px"><button class="on" id="segd">🛵 توصيل</button><button id="segp">🏬 استلام من الفرع</button></div>
-    <div class="field"><label>الاسم</label><input id="cname" value="${esc(pr.name)}" placeholder="اسمك"></div>
-    <div class="field"><label>رقم الموبايل</label><input id="cphone" inputmode="tel" value="${esc(pr.phone)}" placeholder="01xxxxxxxxx"></div>
-    <div id="addrbox">
+    ${saved && !edit ? `<div class="savedcard" id="savedcard">
+      <div class="sc-h"><b>👤 بياناتك المحفوظة</b><button class="btn sm ghost" data-act="ckEdit">تعديل</button></div>
+      <div class="sc-b"><b>${esc(pr.name)}</b> · ${esc(pr.phone)}<br>${esc(pr.area)} — ${esc(pr.address)}</div>
+      <div class="sc-f">الطلب هيتبعت بنفس البيانات دي من غير ما تكتب حاجة.</div>
+    </div>` : `<div id="addrbox">
+      <div class="field"><label>الاسم</label><input id="cname" value="${esc(pr.name)}" placeholder="اسمك"></div>
+      <div class="field"><label>رقم الموبايل</label><input id="cphone" inputmode="tel" value="${esc(pr.phone)}" placeholder="01xxxxxxxxx"></div>
       <div class="field"><label>المنطقة</label><select id="carea">${S.settings.areas.map(a => `<option ${pr.area === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></div>
       <div class="field"><label>العنوان بالتفصيل</label><input id="caddr" value="${esc(pr.address)}" placeholder="شارع، رقم العمارة، الدور، علامة مميزة"></div>
-    </div>
+    </div>`}
     <div class="field"><label>ملاحظات للأوردر</label><input id="cnotes" placeholder="مثال: من فضلك اتصل قبل الوصول"></div>
-    <div class="field"><label>وقت الطلب</label><select id="csched"><option value="asap">في أقرب وقت</option><option value="30">بعد 30 دقيقة</option><option value="60">بعد ساعة</option><option value="120">بعد ساعتين</option></select></div>
-    <div class="field"><label>طريقة الدفع</label>
-      <select id="cpay"><option value="cash">كاش عند الاستلام</option><option value="card">فيزا عند الاستلام</option></select></div>
+    <div class="two">
+      <div class="field"><label>وقت الطلب</label><select id="csched"><option value="asap">في أقرب وقت</option><option value="30">بعد 30 دقيقة</option><option value="60">بعد ساعة</option><option value="120">بعد ساعتين</option></select></div>
+      <div class="field"><label>طريقة الدفع</label><select id="cpay"><option value="cash">كاش عند الاستلام</option><option value="card">فيزا عند الاستلام</option></select></div>
+    </div>
+    ${canPoints ? `<div class="loyaltyrow"><div><b>نقاطك: ${S.loyalty.points}</b><span>استخدمها دلوقتي (كل ${cfg.min_redeem} نقطة = ${fmt(cfg.min_redeem * cfg.point_value)})</span></div><div class="sw ${S.usePoints ? 'on' : ''}" data-act="togglepoints"></div></div>` : ''}
     <div class="sum" style="margin-top:14px"><div><span>${S.cart.length} صنف</span><span>${fmt(t.sub)}</span></div>
-      ${t.disc ? `<div style="color:#d64545"><span>خصم</span><span>-${fmt(t.disc)}</span></div>` : ''}
+      ${t.disc ? `<div style="color:#d64545"><span>خصم ${esc(S.promo || '')}</span><span>-${fmt(t.disc)}</span></div>` : ''}
+      ${t.pointsDisc ? `<div style="color:#d64545"><span>نقاط الولاء (${t.pointsUsed})</span><span>-${fmt(t.pointsDisc)}</span></div>` : ''}
       <div id="feeline"><span>التوصيل</span><span>${t.fee ? fmt(t.fee) : 'مجاني'}</span></div>
       <div class="tot"><span>الإجمالي</span><span id="ttot">${fmt(t.total)}</span></div></div>
     <p style="font-size:11.5px;color:#7d7a70;margin:10px 0">وقت التوصيل المتوقع ${S.settings.prepMinutes + 10}–${S.settings.prepMinutes + 20} دقيقة</p>
-    <button class="btn block gold" data-act="place" style="margin:6px 0 20px">تأكيد الطلب ✅</button>
+    <button class="btn block gold" id="placebtn" data-act="place" style="margin:6px 0 20px">تأكيد الطلب ✅</button>
   </div>`;
   let type = 'delivery';
   const upd = () => {
-    $('#addrbox').style.display = type === 'delivery' ? '' : 'none';
+    const ab = $('#addrbox'); if (ab) ab.style.display = type === 'delivery' ? '' : 'none';
+    const sc = $('#savedcard'); if (sc) sc.style.display = type === 'delivery' ? '' : 'none';
     $('#segd').classList.toggle('on', type === 'delivery'); $('#segp').classList.toggle('on', type === 'pickup');
     const tt = cartTotals(); const fee = type === 'delivery' ? tt.fee : 0;
     $('#feeline').lastElementChild.textContent = fee ? fmt(fee) : 'مجاني';
-    $('#ttot').textContent = fmt(tt.sub - tt.disc + fee);
+    $('#ttot').textContent = fmt(tt.sub - tt.disc - tt.pointsDisc + fee);
   };
   $('#segd').onclick = () => { type = 'delivery'; upd(); };
   $('#segp').onclick = () => { type = 'pickup'; upd(); };
   window._checkoutType = () => type;
 }
 
-/* place order */
-function placeOrder() {
-  const t = cartTotals(), type = window._checkoutType ? window._checkoutType() : 'delivery';
-  const name = $('#cname').value.trim(), phone = $('#cphone').value.trim();
-  const area = $('#carea') ? $('#carea').value : '', addr = $('#caddr') ? $('#caddr').value.trim() : '';
-  const notes = $('#cnotes').value.trim(), pay = $('#cpay').value, sched = ($('#csched') || {}).value || 'asap';
+/* place order — the database confirms it before the customer sees success */
+async function placeOrder() {
+  const btn = document.getElementById('placebtn');
+  const type = window._checkoutType ? window._checkoutType() : 'delivery';
+  const val = id => { const el = document.getElementById(id); return el ? el.value : null; };
+  const pr = S.profile || {};
+  const name = (val('cname') !== null ? String(val('cname')) : (pr.name || '')).trim();
+  const phone = (val('cphone') !== null ? String(val('cphone')) : (pr.phone || '')).trim();
+  const area = val('carea') !== null ? val('carea') : (pr.area || '');
+  const addr = (val('caddr') !== null ? String(val('caddr')) : (pr.address || '')).trim();
+  const notes = (val('cnotes') || '').trim(), pay = val('cpay') || 'cash', sched = val('csched') || 'asap';
   if (name.length < 2) return toast('اكتب اسمك من فضلك');
   if (!/^01[0-9]{9}$/.test(phone)) return toast('رقم الموبايل مش صح (11 رقم يبدأ بـ 01)');
   if (type === 'delivery' && addr.length < 5) return toast('اكتب العنوان بالتفصيل');
-  const fee = type === 'delivery' ? t.fee : 0;
+  pruneCart();
+  if (!S.cart.length) { route(); return; }
+  const q = cartTotals();
+  const fee = type === 'delivery' ? q.fee : 0;
   const order = {
     id: uid('ORD'), number: S.seq++, at: nowISO(), type, token: randHex(16), driver: '', table: window._table || '',
     items: S.cart.map(c => ({ id: c.id, name: c.name, price: c.price, qty: c.qty, opts: c.opts, note: c.note })),
-    sub: t.sub, disc: t.disc, fee, total: t.sub - t.disc + fee, promo: S.promo || '',
-    customer: { name, phone, area, address: addr, notes, sched }, pay,
+    sub: q.sub, disc: q.disc, points_used: q.pointsUsed, fee,
+    total: Math.max(0, q.sub - q.disc - q.pointsDisc) + fee,
+    promo: S.promo || '', customer: { name, phone, area, address: addr, notes, sched }, pay,
     status: 'new', history: [{ s: 'new', at: nowISO() }], rating: 0, review: ''
   };
-  S.orders.unshift(order); S.profile = { ...S.profile, name, phone, area, address: addr };
-  S.cart = []; S.promo = ''; save(); cloudPushOrder(order);
+  if (btn) { btn.disabled = true; btn.textContent = 'جارٍ إرسال الطلب…'; }
+  try {
+    await cloudPushOrder(order);
+  } catch (e) {
+    if (btn) { btn.disabled = false; btn.textContent = 'تأكيد الطلب ✅'; }
+    toast(orderError(e));
+    await cloudPullExtras();
+    route();
+    return;
+  }
+  S.orders.unshift(order);
+  S.profile = { ...S.profile, name, phone, area: area || S.profile.area || '', address: addr || S.profile.address || '' };
+  S.cart = []; S.promo = ''; S.promoMsg = ''; S.usePoints = false; window._ckEdit = undefined;
+  rememberToken(order.token);
+  save(); cloudRefreshMe();
   if (typeof pushBindOrder === 'function') pushBindOrder(order.token);
   location.hash = '#/track/' + order.id;
   toast('تم إرسال طلبك ✅');
@@ -310,6 +419,7 @@ function trackView(id) {
       ${canCancel ? `<button class="btn danger" style="flex:1" data-act="cancel" data-id="${o.id}">إلغاء الطلب</button>` : `<a class="btn" style="flex:1" href="#/menu">اطلب تاني</a>`}</div>
     ${o.status === 'done' && !o.rating ? `<div class="sum" style="text-align:center"><b>قيّم تجربتك</b><div class="stars">${[1, 2, 3, 4, 5].map(n => `<i data-act="rate" data-id="${o.id}" data-n="${n}">★</i>`).join('')}</div><p style="font-size:12px;color:#7d7a70">اضغط على النجوم للتقييم</p></div>` : o.rating ? `<div class="sum" style="text-align:center"><div class="rate">${'★'.repeat(o.rating)}${'☆'.repeat(5 - o.rating)}</div><p style="font-size:12px;color:#7d7a70">شكراً لتقييمك!</p></div>` : ''}
     <div id="pushcard"></div>
+    ${o.status === 'done' ? `<div class="pushnote ok">🎁 كسبت ${earnPoints(o.total)} نقطة ولاء من الطلب ده — استخدمها في طلبك الجاي.</div>` : ''}
   </div>`;
   if (typeof mountPushCard === 'function') mountPushCard(o.token);
 }
@@ -326,13 +436,18 @@ function ordersView() {
 
 /* account */
 function accountView() {
-  const pr = S.profile; const points = Math.floor(S.orders.filter(o => o.status === 'done').reduce((a, o) => a + o.total, 0) / 10);
+  const pr = S.profile;
+  const cfg = loyaltyConf();
+  const live = !!(S.loyalty && S.loyalty.ok);
+  const points = live ? (S.loyalty.points || 0) : Math.floor(S.orders.filter(o => o.status === 'done').reduce((a, o) => a + o.total, 0) / cfg.earn_per);
+  const ordersN = live ? (S.loyalty.orders_count || 0) : S.orders.length;
   $('#app').innerHTML = `<div class="wrap" style="padding-top:16px">
   <div style="display:flex;align-items:center;gap:12px;background:#fff;padding:14px;border-radius:18px;box-shadow:var(--sh)">
     <div style="width:52px;height:52px;border-radius:16px;background:var(--g);color:var(--gold);display:grid;place-items:center;font-size:22px;font-weight:800">${esc((pr.name || 'أ')[0])}</div>
     <div><h2 style="font-size:17px;font-weight:800">${esc(pr.name || 'أهلاً بيك في أفينو')}</h2><p style="font-size:12.5px;color:#7d7a70">${esc(pr.phone || 'ضيف بياناتك عشان نسرّع طلبك')}</p></div></div>
-  <div class="statgrid" style="padding:12px 0"><div class="stat"><div class="k">طلباتي</div><div class="v">${S.orders.length}</div></div>
-    <div class="stat"><div class="k">نقاط الولاء</div><div class="v">${points}</div><div class="d">كل 10 ج.م = نقطة</div></div></div>
+  <div class="statgrid" style="padding:12px 0"><div class="stat"><div class="k">طلباتي</div><div class="v">${ordersN}</div></div>
+    <div class="stat"><div class="k">نقاط الولاء</div><div class="v">${points}</div><div class="d">تساوي ${fmt(points * cfg.point_value)} خصم</div></div></div>
+  ${pr.address ? `<div class="savedcard"><div class="sc-h"><b>📍 عنوانك المحفوظ</b><a class="btn sm ghost" href="#/menu">اطلب بضغطة</a></div><div class="sc-b">${esc(pr.name)} · ${esc(pr.phone)}<br>${esc(pr.area)} — ${esc(pr.address)}</div><div class="sc-f">محفوظ مع طلباتك على السيرفر — أول ما تطلب تاني مش هتكتب حاجة.</div></div>` : ''}
   <div class="field"><label>الاسم</label><input id="pname" value="${esc(pr.name)}"></div>
   <div class="field"><label>الموبايل</label><input id="pphone" value="${esc(pr.phone)}" inputmode="tel"></div>
   <div class="field"><label>المنطقة</label><select id="parea">${S.settings.areas.map(a => `<option ${pr.area === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></div>
@@ -376,10 +491,15 @@ function bookingView() {
 
 /* offers + about */
 function offersView() {
+  const cfg = loyaltyConf();
   $('#app').innerHTML = `<div class="sec"><h2>العروض والكوبونات</h2></div>
-  <div class="rows">${S.promos.map(p => `<div class="row"><div class="ph" style="display:grid;place-items:center;background:#f3eddf;font-size:24px">🎁</div>
-    <div class="info"><h3>${esc(p.code)}</h3><p>${esc(p.desc)}</p><p style="color:#c9a15c;font-weight:700">الحد الأدنى ${fmt(p.min)}</p></div>
-    <button class="btn sm gold" data-act="usecode" data-c="${esc(p.code)}">استخدم</button></div>`).join('')}</div>
+  ${S.promos.length ? `<div class="rows">${S.promos.map(p => `<div class="row"><div class="ph" style="display:grid;place-items:center;background:#f3eddf;font-size:24px">🎁</div>
+    <div class="info"><h3>${esc(p.code)}</h3><p>${esc(p.desc || (p.type === 'percent' ? 'خصم ' + p.value + '%' : p.type === 'fixed' ? 'خصم ' + fmt(p.value) : 'توصيل مجاني'))}</p>
+    <p style="color:#c9a15c;font-weight:700">الحد الأدنى ${fmt(p.min)}${p.expires_at ? ' • لحد ' + esc(p.expires_at) : ''}${p.left !== null && p.left !== undefined ? ' • باقي ' + p.left : ''}</p></div>
+    <button class="btn sm gold" data-act="usecode" data-c="${esc(p.code)}">استخدم</button></div>`).join('')}</div>` : `<div class="empty"><div class="e">🎁</div>مفيش عروض شغالة دلوقتي — تابعنا قريب</div>`}
+  <div class="chart" style="margin:12px 14px"><h3>نقاط الولاء 🎯</h3>
+    <p style="font-size:13px;color:#7d7a70;line-height:1.9">كل ${fmt(cfg.earn_per)} في طلبك = نقطة. كل ${cfg.min_redeem} نقطة = ${fmt(cfg.min_redeem * cfg.point_value)} خصم، وتقدر تستخدمها لحد ${cfg.max_pct}% من قيمة الطلب.</p>
+    <p style="font-size:13px;margin-top:8px">${S.loyalty && S.loyalty.ok ? `رصيدك الحالي: <b>${S.loyalty.points} نقطة</b> (${fmt(S.loyalty.points * cfg.point_value)})` : 'اطلب أول أوردر وهتبدأ تجمع نقاط.'}</p></div>
   <div class="sec"><h2>كومبو العيلة 👨‍👩‍👧</h2></div>
   <div class="rows"><div class="row"><div class="ph"><img src="assets/img/hero.jpg"></div><div class="info"><h3>كومبو العيلة — 4 أفراد</h3><p>بيتزا كبيرة + 4 قطع دجاج + بطاطس + 2 مشروب</p></div><b class="price">450 ج.م</b></div></div>`;
 }
@@ -402,12 +522,10 @@ document.addEventListener('click', e => {
   else if (a === 'add') { location.hash = '#/item/' + id; }
   else if (a === 'cat') { activeCat = id; menuView(id); paintShell(); }
   else if (a === 'cq') { setQty(+t.dataset.i, +t.dataset.d); }
-  else if (a === 'promo') {
-    const code = $('#promo').value.trim().toUpperCase(); const p = S.promos.find(x => x.code === code);
-    if (!p) return toast('كود غير صحيح');
-    if (cartSubtotal() < p.min) return toast('الحد الأدنى للكود ' + fmt(p.min));
-    S.promo = code; save(); toast('تم تطبيق ' + code); route();
-  }
+  else if (a === 'applycoupon') { applyCoupon(); }
+  else if (a === 'clearpromo') { S.promo = ''; S.promoMsg = ''; save(); route(); }
+  else if (a === 'togglepoints') { S.usePoints = !S.usePoints; save(); route(); }
+  else if (a === 'ckEdit') { window._ckEdit = !window._ckEdit; route(); }
   else if (a === 'checkout') { location.hash = '#/checkout'; }
   else if (a === 'place') { placeOrder(); }
   else if (a === 'cancel') { const o = S.orders.find(x => x.id === id); if (o) { o.status = 'cancelled'; o.history.push({ s: 'cancelled', at: nowISO() }); save(); cloudPatchOrder(o.id,{status:'cancelled',history:o.history}); toast('تم إلغاء الطلب'); route(); } }
@@ -460,8 +578,14 @@ document.addEventListener('click', e => {
   else if (a === 'admSaveItem') { adminSaveItem(id); }
   else if (a === 'admNewItem') { adminEditItem(null); }
   else if (a === 'admBooking') { const b = S.bookings.find(x => x.id === id); if (b) { b.status = t.dataset.s; save(); renderAdmin(); } }
-  else if (a === 'admPromo') { const p = S.promos.find(x => x.code === id); if (p) { p.active = !p.active; save(); renderAdmin(); } }
-  else if (a === 'admNewPromo') { adminNewPromo(); }
+  else if (a === 'admCouponSave') { admCouponSave(); }
+  else if (a === 'admCouponToggle') { admCouponToggle(t.dataset.c, t.dataset.on === 'true'); }
+  else if (a === 'admCouponDel') { admCouponDel(t.dataset.c); }
+  else if (a === 'admLoyaltySave') { admLoyaltySave(); }
+  else if (a === 'admInvStep') { admInvStep(id, +t.dataset.d); }
+  else if (a === 'admInvOut') { admInvOut(id, t.dataset.out === 'true'); }
+  else if (a === 'admReport') { window._repPeriod = t.dataset.p; renderAdmin(); }
+  else if (a === 'admReportCsv') { adminReportCsv(); }
   else if (a === 'admSetting') { adminToggleSetting(t.dataset.k); }
   else if (a === 'themeToggle') { S.settings.theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'; save(); applyTheme(); cloudPushState(); }
   else if (a === 'admLogoClear') { S.settings.logo = ''; save(); cloudPushState(); renderAdmin(); }
@@ -498,6 +622,9 @@ function boot() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
   applyBrand(); applyTheme();
   route();
-  (staffToken() ? cloudPull() : cloudPullPublic()).then(ok => { if (ok) { paintShell(); route(); } });
+  (staffToken() ? cloudPull() : cloudPullPublic()).then(ok => {
+    if (ok) { paintShell(); route(); }
+    cloudPullExtras().then(() => { if (!location.hash.startsWith('#/admin')) route(); });
+  });
   startCloudWatch();
 }

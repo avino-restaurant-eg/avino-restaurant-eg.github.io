@@ -19,7 +19,11 @@ async function sb(path, opts = {}) {
       'Content-Type': 'application/json', ...(t ? { 'x-staff-token': t } : {}), ...(opts.headers || {})
     }
   });
-  if (!r.ok) throw new Error('cloud ' + r.status);
+  if (!r.ok) {
+    let msg = '', code = '';
+    try { const j = await r.json(); msg = j.message || j.error_description || j.error || ''; code = j.code || ''; } catch (e) { }
+    const err = new Error(msg || ('cloud ' + r.status)); err.status = r.status; err.code = code; throw err;
+  }
   const txt = await r.text(); return txt ? JSON.parse(txt) : null;
 }
 const rpc = (fn, args) => sb('rpc/' + fn, { method: 'POST', body: JSON.stringify(args) });
@@ -46,13 +50,15 @@ const staffUpdate = (id, role, active) => rpc('staff_update', { p_token: staffTo
 
 /* customer side */
 async function cloudPushOrder(o) {
-  if (DEMO_LOCAL) return;
+  if (DEMO_LOCAL) return { ok: true, demo: true };
   // only columns that exist on the orders table; anything else makes PostgREST reject the whole row
   const row = { id: o.id, number: o.number, at: o.at, type: o.type, items: o.items, sub: o.sub, disc: o.disc,
     fee: o.fee, total: o.total, promo: o.promo, customer: o.customer, pay: o.pay, status: o.status,
-    history: o.history, rating: o.rating, review: o.review };
-  try { await sb('orders', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify([row]) }); }
-  catch (e) { console.warn('push order', e.message); }
+    history: o.history, rating: o.rating, review: o.review, driver: o.driver || '',
+    track_token: o.token || null, points_used: o.points_used || 0 };
+  // the database re-prices the order (coupon, loyalty, stock). A refusal here means the order did NOT go through.
+  await sb('orders', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify([row]) });
+  return { ok: true };
 }
 async function trackOrder(token) {
   try { return await rpc('track_order', { t: token }); } catch (e) { return null; }
@@ -115,10 +121,11 @@ async function cloudPull() {
   if (!staffToken()) return false;
   try {
     const [orders, bookings, state] = await Promise.all([
-      sb('orders?select=*&order=at.desc&limit=300'),
+      sb('orders?select=*&order=at.desc&limit=600'),
       sb('bookings?select=*&order=at.desc&limit=300'),
       sb('app_state?select=*&id=eq.1')
     ]);
+    cloudPullInventory(); cloudPullCoupons();
     if (Array.isArray(orders)) mergeOrders(orders);
     if (Array.isArray(bookings)) {
       const ids = new Set(S.bookings.map(b => b.id));
@@ -166,4 +173,95 @@ function startCloudWatch() {
     }
     if (ok && typeof renderAdmin === 'function') renderAdmin();
   }, 15000);
+}
+
+/* ================= feature layer: stock, coupons, saved customers, loyalty ================= */
+
+/* ---- inventory (stock per menu item) ---- */
+let INV = {};
+const invOf = id => INV[id] || null;
+/* 'ok' | 'low' | 'out' */
+function stockState(id) {
+  const inv = INV[id]; if (!inv) return 'ok';
+  if (inv.sold_out) return 'out';
+  if (inv.qty === null || inv.qty === undefined) return 'ok';
+  if (inv.qty <= 0) return 'out';
+  return inv.qty <= (inv.low_at || 3) ? 'low' : 'ok';
+}
+function itemOrderable(it) { return !!it && it.available !== false && stockState(it.id) !== 'out'; }
+async function cloudPullInventory() {
+  try {
+    const rows = await sb('inventory?select=item_id,qty,sold_out,low_at');
+    const m = {};
+    (rows || []).forEach(r => { m[r.item_id] = { qty: r.qty, sold_out: !!r.sold_out, low_at: r.low_at }; });
+    INV = m; return true;
+  } catch (e) { return false; }
+}
+const inventoryAdmin = () => rpc('inventory_admin', { p_token: staffToken() });
+const inventorySet = (item, qty, soldOut) => rpc('inventory_set', { p_token: staffToken(), p_item: item, p_qty: qty, p_sold_out: !!soldOut });
+
+/* ---- coupons: the database owns the codes, the discount and the usage count ---- */
+async function cloudPullCoupons() {
+  try {
+    const list = await rpc('coupons_public', {});
+    if (Array.isArray(list)) {
+      S.promos = list.map(c => ({
+        code: c.code, type: c.kind, value: +c.value, min: +c.min_order, desc: c.note || '',
+        expires_at: c.expires_at || null, left: c.left === null || c.left === undefined ? null : +c.left
+      }));
+      if (S.promo && !S.promos.find(p => p.code === S.promo)) { S.promo = ''; S.promoInfo = null; }
+      save();
+    }
+    return true;
+  } catch (e) { return false; }
+}
+const couponCheck = (code, sub) => rpc('coupon_check', { p_code: code, p_sub: sub });
+const couponsAdmin = () => rpc('coupons_admin', { p_token: staffToken() });
+const couponSave = o => rpc('coupon_save', {
+  p_token: staffToken(), p_code: o.code, p_kind: o.kind, p_value: +o.value || 0, p_min: +o.min || 0,
+  p_max_uses: (o.max_uses === '' || o.max_uses === null || o.max_uses === undefined) ? null : +o.max_uses,
+  p_expires: o.expires || '', p_note: o.note || '', p_active: o.active !== false
+});
+const couponToggle = (code, active) => rpc('coupon_toggle', { p_token: staffToken(), p_code: code, p_active: !!active });
+const couponDelete = code => rpc('coupon_delete', { p_token: staffToken(), p_code: code });
+
+/* ---- saved customers + loyalty points ---- */
+const TOKENS_LS = 'avino.tokens';
+function myTokens() { try { return JSON.parse(localStorage.getItem(TOKENS_LS) || '[]') || []; } catch (e) { return []; } }
+function rememberToken(t) {
+  if (!t) return;
+  const a = myTokens().filter(x => x !== t); a.unshift(t);
+  try { localStorage.setItem(TOKENS_LS, JSON.stringify(a.slice(0, 20))); } catch (e) { }
+}
+/* the device proves it is this customer by holding a tracking token of one of their orders */
+async function cloudRefreshMe() {
+  const phone = (S.profile || {}).phone || '';
+  const tok = myTokens()[0] || '';
+  if (!phone || !tok) return false;
+  try {
+    const me = await rpc('customer_me', { p_phone: phone, p_token: tok });
+    if (!me || !me.ok) return false;
+    S.loyalty = { ok: true, points: me.points || 0, orders_count: me.orders_count || 0, spend: me.spend || 0 };
+    const pr = S.profile || {};
+    if (!pr.name && me.name) pr.name = me.name;
+    if (!pr.area && me.area) pr.area = me.area;
+    if (!pr.address && me.address) pr.address = me.address;
+    S.profile = pr; save();
+    return true;
+  } catch (e) { return false; }
+}
+async function cloudPullLoyaltyRules() {
+  try {
+    const r = await rpc('loyalty_rules', {});
+    if (r) { S.loyaltyCfg = Object.assign({}, LOYALTY, r); save(); }
+    return true;
+  } catch (e) { return false; }
+}
+const customersAdmin = () => rpc('customers_admin', { p_token: staffToken() });
+const loyaltyRulesSave = j => rpc('loyalty_rules_save', { p_token: staffToken(), p_json: j });
+
+async function cloudPullExtras() {
+  await Promise.all([cloudPullInventory(), cloudPullCoupons(), cloudPullLoyaltyRules()]);
+  cloudRefreshMe();
+  return true;
 }

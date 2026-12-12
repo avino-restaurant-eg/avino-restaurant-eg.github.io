@@ -95,6 +95,9 @@ const PROMOS = [
   { code: 'FREEDEL', type: 'delivery', value: 0, min: 200, desc: 'توصيل مجاني للأوردرات فوق 200 جنيه' }
 ];
 
+/* نقاط الولاء: القيم الحقيقية في Supabase (avino_config) ودي القيم الافتراضية لو النت قطع */
+const LOYALTY = { earn_per: 10, point_value: 0.2, min_redeem: 100, max_pct: 50 };
+
 const SETTINGS = {
   name: 'أفينو',
   tagline: 'مطبخ متوسطي • مشويات • بيتزا',

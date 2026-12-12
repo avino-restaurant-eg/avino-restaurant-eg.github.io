@@ -24,8 +24,8 @@ function loginScreen() {
   staffExists().then(exists => {
     const box = $('#loginbox'); if (!box) return;
     box.innerHTML = exists
-      ? `<h1>لوحة إدارة المطعم</h1><p>ادخل ببيانات حسابك</p>
-        <div class="field"><label>الإيميل</label><input id="aemail" type="email" inputmode="email" placeholder="owner@restaurant.com"></div>
+      ? `<h1>لوحة إدارة ${esc(S.settings.name || 'المطعم')}</h1><p>ادخل بإيميل المطعم والباسورد</p>
+        <div class="field"><label>الإيميل</label><input id="aemail" type="email" inputmode="email" placeholder="الإيميل"></div>
         <div class="field"><label>كلمة المرور</label><input id="apass" type="password" placeholder="••••••••"></div>
         <button class="btn block gold" data-act="adminlogin">دخول</button>
         <a class="btn block ghost" style="margin-top:8px" href="#/">رجوع للموقع</a>`

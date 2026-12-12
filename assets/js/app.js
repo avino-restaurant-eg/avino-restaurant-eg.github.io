@@ -279,7 +279,7 @@ function cartView() {
   <div class="wrap">
     <div class="field" style="display:flex;gap:8px"><input id="promo" placeholder="كود الخصم" value="${esc(S.promo || '')}" ${p ? 'disabled' : ''}><button class="btn sm ${p ? 'ghost' : ''}" data-act="${p ? 'clearpromo' : 'applycoupon'}">${p ? 'إلغاء' : 'تطبيق'}</button></div>
     ${S.promoMsg ? `<p class="pmsg ${p ? 'ok' : 'bad'}">${esc(S.promoMsg)}</p>` : ''}
-    ${canPoints ? `<div class="loyaltyrow"><div><b>عندك ${S.loyalty.points} نقطة ولاء</b><span>كل ${cfg.min_redeem} نقطة = ${fmt(cfg.min_redeem * cfg.point_value)} خصم، بحد أقصى ${cfg.max_pct}% من الطلب</span></div><div class="sw ${S.usePoints ? 'on' : ''}" data-act="togglepoints"></div></div>` : ''}
+    ${canPoints ? `<div class="loyaltyrow"><div><b>عندك ${S.loyalty.points} نقطة ولاء</b><span>كل ${cfg.min_redeem} نقطة = ${fmt(cfg.min_redeem * cfg.point_value)} خصم، بحد أقصى ${cfg.max_pct}% من الطلب</span></div><div class="sw ${S.usePoints ? 'on' : ''}" role="switch" tabindex="0" aria-checked="${S.usePoints ? 'true' : 'false'}" aria-label="استخدام نقاط الولاء" data-act="togglepoints"></div></div>` : ''}
     <div class="sum"><div><span>المجموع</span><span>${fmt(t.sub)}</span></div>
       ${t.disc ? `<div style="color:#d64545"><span>خصم ${esc(S.promo || '')}</span><span>-${fmt(t.disc)}</span></div>` : ''}
       ${t.pointsDisc ? `<div style="color:#d64545"><span>نقاط الولاء (${t.pointsUsed})</span><span>-${fmt(t.pointsDisc)}</span></div>` : ''}
@@ -317,7 +317,7 @@ function checkoutView() {
       <div class="field"><label>وقت الطلب</label><select id="csched"><option value="asap">في أقرب وقت</option><option value="30">بعد 30 دقيقة</option><option value="60">بعد ساعة</option><option value="120">بعد ساعتين</option></select></div>
       <div class="field"><label>طريقة الدفع</label><select id="cpay"><option value="cash">كاش عند الاستلام</option><option value="card">فيزا عند الاستلام</option></select></div>
     </div>
-    ${canPoints ? `<div class="loyaltyrow"><div><b>نقاطك: ${S.loyalty.points}</b><span>استخدمها دلوقتي (كل ${cfg.min_redeem} نقطة = ${fmt(cfg.min_redeem * cfg.point_value)})</span></div><div class="sw ${S.usePoints ? 'on' : ''}" data-act="togglepoints"></div></div>` : ''}
+    ${canPoints ? `<div class="loyaltyrow"><div><b>نقاطك: ${S.loyalty.points}</b><span>استخدمها دلوقتي (كل ${cfg.min_redeem} نقطة = ${fmt(cfg.min_redeem * cfg.point_value)})</span></div><div class="sw ${S.usePoints ? 'on' : ''}" role="switch" tabindex="0" aria-checked="${S.usePoints ? 'true' : 'false'}" aria-label="استخدام نقاط الولاء" data-act="togglepoints"></div></div>` : ''}
     <div class="sum" style="margin-top:14px"><div><span>${S.cart.length} صنف</span><span>${fmt(t.sub)}</span></div>
       ${t.disc ? `<div style="color:#d64545"><span>خصم ${esc(S.promo || '')}</span><span>-${fmt(t.disc)}</span></div>` : ''}
       ${t.pointsDisc ? `<div style="color:#d64545"><span>نقاط الولاء (${t.pointsUsed})</span><span>-${fmt(t.pointsDisc)}</span></div>` : ''}

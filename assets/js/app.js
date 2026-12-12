@@ -407,9 +407,14 @@ function trackView(id) {
     if (!location.hash.startsWith('#/track/')) { clearInterval(_trackTimer); _trackTimer = null; return; }
     const cur = S.orders.find(x => x.id === id); if (!cur || !cur.token) return;
     const rem = await trackOrder(cur.token);
-    if (rem && rem.status && rem.status !== cur.status) {
-      cur.status = rem.status; if (rem.history) cur.history = rem.history; if (rem.driver) cur.driver = rem.driver;
-      save(); trackView(id); paintShell();
+    if (rem) {
+      let changed = false;
+      if (rem.number && rem.number !== cur.number) { cur.number = rem.number; changed = true; }
+      if (rem.total != null && +rem.total !== +cur.total) { cur.total = +rem.total; changed = true; }
+      if (rem.status && rem.status !== cur.status) {
+        cur.status = rem.status; if (rem.history) cur.history = rem.history; if (rem.driver) cur.driver = rem.driver; changed = true;
+      }
+      if (changed) { save(); trackView(id); paintShell(); }
     }
   }, 15000);
   const flow = o.type === 'pickup' ? ['new', 'accepted', 'preparing', 'done'] : ['new', 'accepted', 'preparing', 'delivering', 'done'];

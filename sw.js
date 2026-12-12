@@ -21,7 +21,7 @@ function logReceipt(d) {
   return fetch(SB.url + '/rest/v1/push_receipts', {
     method: 'POST',
     headers: { apikey: SB.key, Authorization: 'Bearer ' + SB.key, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-    body: JSON.stringify([{ title: (d.title || '').slice(0, 120), body: (d.body || '').slice(0, 300), tag: d.tag || '', kind: d.kind || '', order_id: d.order_id || '', endpoint: (d.endpoint || '').slice(0, 80) }])
+    body: JSON.stringify([{ title: (d.title || '').slice(0, 120), body: (d.body || '').slice(0, 300), tag: d.tag || '', kind: d.kind || '', order_id: d.order_id || '', sub_id: (d.sub_id || '').slice(0, 80) }])
   }).catch(() => { });
 }
 function tellClients(d) {
